@@ -1,9 +1,11 @@
 /* Postura de Fe · lógica de la app (sin dependencias).
-   Rutas: #/ (inicio) · #/simulacro · #/juegos · #/juegos/<juego> · #/dinamicas · #/folleto[/<pág>] */
+   Rutas: #inicio · #simulacro[-<tema>] · #juegos[-<juego>] · #dinamicas · #folleto[-<pág>]
+   window.MODO_ARTEFACTO = true oculta lo que no funciona dentro de un artefacto de Claude (PDF, imprimir). */
 (() => {
 "use strict";
 const B = window.BANCO, FOLLETO = window.FOLLETO || [];
 const DES = B.desfase, TOTAL = B.total_paginas;
+const ART = !!window.MODO_ARTEFACTO;
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
 
@@ -93,13 +95,13 @@ function abrirVisor({ paginas, hl = {}, titulo = "Folleto Postura de Fe", inicio
   const bX = el("button", { class: "ib", "aria-label": "Cerrar", onclick: cerrar }, "✕");
   const tabs = el("div", "tabs");
   const nota = el("p", "nota");
-  visor.append(el("div", "bar", tit, bPrev, bNext, bZoom, bPdf, bX), tabs, lienzo, nota);
+  visor.append(el("div", "bar", tit, bPrev, bNext, bZoom, ART ? null : bPdf, bX), tabs, lienzo, nota);
   let lista = paginas.slice();
   function pintar() {
     const n = lista[idx];
     const imp = n - DES;
     tit.replaceChildren(etiquetaPdf(n), el("small", null, titulo));
-    zoom = n === 14 + DES; hoja.classList.toggle("zoom", zoom); // el diagrama del Gohonzon se abre ampliado
+    zoom = n === 14 + DES && innerWidth < 900; hoja.classList.toggle("zoom", zoom); // el diagrama del Gohonzon se abre ampliado
     hoja.replaceChildren(el("img", { src: `paginas/p${String(n).padStart(2, "0")}.webp`, alt: "Página " + etiquetaPdf(n) + " del folleto" }));
     const rects = sinResaltar ? null : hl[String(imp)];
     if (rects) rects.forEach(([x, y, w, h]) => {
@@ -155,12 +157,15 @@ let limpiar = [];
 function onCleanup(f) { limpiar.push(f); }
 function router() {
   limpiar.forEach(f => { try { f(); } catch {} }); limpiar = []; AUD.parar();
-  const [, sec = "", sub = ""] = (location.hash || "#/").split("/");
+  // rutas con nombres simples (#simulacro, #juegos-torre, #folleto-14) para que funcionen también como artefacto
+  const h = (location.hash || "").replace(/^#\/?/, "").replace(/\//g, "-");
+  let [sec = "", ...resto] = h.split("-"); const sub = resto.join("-");
+  if (sec === "inicio") sec = "";
   document.querySelectorAll("[data-nav]").forEach(a => a.setAttribute("aria-current", a.dataset.nav === sec ? "page" : "false"));
   app.replaceChildren();
   (RUTAS[sec] || inicio)(sub);
   window.scrollTo(0, 0);
-  const h = app.querySelector("h1"); if (h) { h.setAttribute("tabindex", "-1"); }
+  const h1 = app.querySelector("h1"); if (h1) h1.setAttribute("tabindex", "-1");
   observarReveal();
 }
 function observarReveal() {
@@ -184,8 +189,8 @@ function inicio() {
       el("p", "lema", "Las bases de la fe en el budismo de Nichiren Daishonin"),
       el("p", { class: "autor", html: "Una herramienta para refrescar, una y otra vez, los conceptos que son la base de nuestra práctica. Contribución de <b>Paulino Bocanegra Quesada</b>, miembro de la Soka Gakkai de Panamá." }),
       el("div", "cta",
-        el("a", { class: "btn oro", href: "#/simulacro" }, "Comenzar el simulacro"),
-        el("a", { class: "btn claro", href: "#/juegos" }, "Jugar y aprender")),
+        el("a", { class: "btn oro", href: "#simulacro" }, "Comenzar el simulacro"),
+        el("a", { class: "btn claro", href: "#juegos" }, "Jugar y aprender")),
       el("div", "chips",
         el("div", "chip-stat", el("b", null, String(nTot)), el("span", null, "preguntas y retos")),
         el("div", "chip-stat", el("b", null, "7"), el("span", null, "temas del folleto")),
@@ -200,7 +205,7 @@ function inicio() {
   ];
   const secMods = el("section", "sec", el("div", "wrap",
     el("div", "sec-head reveal", el("p", "eyebrow", "Cuatro caminos de estudio"), el("h2", null, "¿Cómo quieres estudiar hoy?")),
-    el("div", "mods", mods.map(([r, img, n, t, d], i) => el("a", { class: "mcard reveal", href: "#/" + r, style: `transition-delay:${i * 80}ms` },
+    el("div", "mods", mods.map(([r, img, n, t, d], i) => el("a", { class: "mcard reveal", href: "#" + r, style: `transition-delay:${i * 80}ms` },
       el("img", { src: `img/${img}.webp`, alt: "", loading: "lazy" }),
       el("div", "in", el("span", "num", n), el("h3", null, t), el("p", null, d), el("span", "go", "Entrar →")))))));
 
@@ -210,7 +215,7 @@ function inicio() {
     el("div", "temas", Object.entries(B.temas).map(([t, x]) => {
       const s = st[t], pct = s && s.n ? Math.round(100 * s.ok / s.n) : 0;
       const n = B.sel.filter(q => q.t == t).length;
-      return el("a", { class: "tcard reveal", "data-t": t, href: "#/simulacro/" + t },
+      return el("a", { class: "tcard reveal", "data-t": t, href: "#simulacro-" + t },
         el("span", "n", t), el("h3", null, x.nombre), el("p", null, x.desc),
         el("div", "meter", el("i", { style: `width:${pct}%` })),
         el("small", null, s && s.n ? `${pct}% de aciertos · ${s.n} respondidas` : `${n} preguntas por descubrir`));
@@ -227,7 +232,7 @@ function inicio() {
         el("div", null, el("b", null, "Makiguchi"), el("span", null, "«En una palabra, crear valor»")),
         el("div", null, el("b", null, "Toda"), el("span", null, "«Lo que cuenta son las acciones»")),
         el("div", null, el("b", null, "Ikeda"), el("span", null, "«Dígales que ha llegado la aurora»"))),
-      el("div", { class: "cta" }, el("a", { class: "btn oro", href: "#/simulacro/7" }, "Practicar este tema")))));
+      el("div", { class: "cta" }, el("a", { class: "btn oro", href: "#simulacro-7" }, "Practicar este tema")))));
 
   const gal = [
     ["nichiren-rumbo-tatsunokuchi", "Nichiren Daishonin rumbo a Tatsunokuchi", "ancha"],
@@ -439,7 +444,7 @@ function resultados(wrap, preguntas, res, cfg, segs, porTiempo) {
     el("div", "row no-print",
       falladas.length ? el("button", { class: "btn oro", onclick: () => examen(wrap, shuffle(falladas.map(r => r.q)), cfg) }, "Repasar las falladas") : null,
       el("button", { class: "btn linea", onclick: () => configurar(wrap) }, "Nuevo examen"),
-      el("button", { class: "btn linea", onclick: () => print() }, "Imprimir o guardar PDF")));
+      ART ? null : el("button", { class: "btn linea", onclick: () => print() }, "Imprimir o guardar PDF")));
   wrap.replaceChildren(card);
 }
 
@@ -458,9 +463,9 @@ function juegos(sub) {
   const wrap = el("div", "wrap panel"); app.append(wrap, pie());
   if (j) { const card = el("section", "card stage");
     const fs = j.id === "concurso" && card.requestFullscreen ? el("button", { class: "btn linea sm", type: "button", style: "margin-bottom:10px;background:#fff", onclick: () => document.fullscreenElement ? document.exitFullscreen() : card.requestFullscreen() }, "⛶ Pantalla completa") : null;
-    wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#/juegos", style: "margin-bottom:10px;background:#fff" }, "← Todos los juegos"), botonSonido(), fs), card); j.f(card); return; }
+    wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#juegos", style: "margin-bottom:10px;background:#fff" }, "← Todos los juegos"), botonSonido(), fs), card); j.f(card); return; }
   const m = ls.get("mejores", {});
-  wrap.append(el("div", "games", JUEGOS.map(x => el("a", { class: "gcard " + x.cls, href: "#/juegos/" + x.id, style: "text-decoration:none" },
+  wrap.append(el("div", "games", JUEGOS.map(x => el("a", { class: "gcard " + x.cls, href: "#juegos-" + x.id, style: "text-decoration:none" },
     el("span", "ico", x.ico), m[x.id] != null ? el("span", "best", "Tu récord: " + m[x.id]) : null, el("h3", null, x.t), el("p", null, x.d)))));
 }
 function botonSonido() {
@@ -479,7 +484,7 @@ function finJuego(card, titulo, puntos, juego, extra, otraVez) {
   card.replaceChildren(el("h2", null, titulo),
     el("div", "score", el("div", { class: "ring", style: `--v:100;--rc:var(--oro)` }, el("div", null, String(puntos))),
       el("div", null, el("p", "medal", record ? "¡Nuevo récord personal!" : "Puntos obtenidos"), el("p", "muted", "Récord: " + ls.get("mejores", {})[juego]))),
-    extra || "", el("div", "row", el("button", { class: "btn oro", onclick: otraVez }, "Jugar otra vez"), el("a", { class: "btn linea", href: "#/juegos" }, "Otros juegos")));
+    extra || "", el("div", "row", el("button", { class: "btn oro", onclick: otraVez }, "Jugar otra vez"), el("a", { class: "btn linea", href: "#juegos" }, "Otros juegos")));
 }
 
 // Puntaje por rapidez (como en los concursos en vivo): hasta 1000 por respuesta,
@@ -624,7 +629,7 @@ function cronologia(card) {
     card.append(el("p", "medal", `${aciertos} de ${ev.length} en su lugar`),
       el("p", "hint", "Toca un suceso para ver la página del folleto que lo cuenta."),
       el("h3", null, "Orden correcto"), el("ol", null, bien.map(e => el("li", null, el("b", null, e.fecha + ": "), e.evento + " (pág. " + e.p + ")"))),
-      el("div", "row", el("button", { class: "btn oro", onclick: () => { mejor("cronologia", aciertos * 100); cronologia(card); } }, "Otra ronda"), el("a", { class: "btn linea", href: "#/juegos" }, "Otros juegos")));
+      el("div", "row", el("button", { class: "btn oro", onclick: () => { mejor("cronologia", aciertos * 100); cronologia(card); } }, "Otra ronda"), el("a", { class: "btn linea", href: "#juegos" }, "Otros juegos")));
     mejor("cronologia", aciertos * 100);
   });
   card.replaceChildren(el("h2", null, "Línea del tiempo"), el("p", "muted", "Toca los sucesos en el orden en que ocurrieron, del más antiguo al más reciente. Toca de nuevo para desmarcar."), lista, comp);
@@ -789,7 +794,7 @@ function dinamicas() {
     txt.push(`4. Diálogo (${base.dialogo}′): ` + preg.map(p => "• " + p).join(" "));
     const aPasos = act.pasos.map(p => virtual ? p.replace("mesas o salas virtuales", "salas virtuales").replace("hoja", "documento compartido") : p);
     pasos.push(paso(m(base.act), base.act, "🎯 Actividad: " + act.nombre, el("ol", null, aPasos.map(p => el("li", null, p))),
-      ["duelo", "torre"].includes(act.clave) ? el("a", { class: "btn sm linea", href: act.clave === "duelo" ? "#/juegos/concurso" : "#/juegos/torre", style: "margin-top:10px" }, "Abrir el juego") : null));
+      ["duelo", "torre"].includes(act.clave) ? el("a", { class: "btn sm linea", href: act.clave === "duelo" ? "#juegos-concurso" : "#juegos-torre", style: "margin-top:10px" }, "Abrir el juego") : null));
     txt.push(`5. Actividad «${act.nombre}» (${base.act}′): ${aPasos.join(" ")}`);
     pasos.push(paso(m(base.cierre), base.cierre, "🌅 Determinación y cierre", el("p", null, cierre), bloqueCita(citaFinal, "Cita para cerrar")));
     txt.push(`6. Cierre (${base.cierre}′): ${cierre} Cita: «${citaFinal.c}» (pág. ${citaFinal.p})`);
@@ -803,7 +808,7 @@ function dinamicas() {
         el("button", { class: "btn oro", onclick: () => { salida.replaceChildren(plan(t, o)); } }, "↻ Otra variante"),
         el("button", { class: "btn linea", onclick: async () => { try { await navigator.clipboard.writeText(texto); toast("Plan copiado"); } catch { toast("No se pudo copiar"); } } }, "Copiar texto"),
         el("a", { class: "btn linea", href: "https://wa.me/?text=" + encodeURIComponent(texto), target: "_blank", rel: "noopener" }, "Compartir por WhatsApp"),
-        el("button", { class: "btn linea", onclick: () => print() }, "Imprimir")));
+        ART ? null : el("button", { class: "btn linea", onclick: () => print() }, "Imprimir")));
   }
 }
 
@@ -849,7 +854,7 @@ function folleto(sub) {
   const thumbs = el("div", "thumbs", Array.from({ length: TOTAL }, (_, i) => el("button", { type: "button", onclick: () => abrir(i + 1) },
     el("img", { src: `paginas/p${String(i + 1).padStart(2, "0")}.webp`, alt: "", loading: "lazy" }), etiquetaPdf(i + 1))));
   wrap.append(el("div", "lay2",
-    el("section", "card", el("h3", null, "Índice"), indice, el("a", { class: "btn linea sm", href: "folleto/postura-de-fe.pdf", target: "_blank", rel: "noopener" }, "Descargar el PDF original")),
+    el("section", "card", el("h3", null, "Índice"), indice, ART ? null : el("a", { class: "btn linea sm", href: "folleto/postura-de-fe.pdf", target: "_blank", rel: "noopener" }, "Descargar el PDF original")),
     el("div", { style: "display:flex;flex-direction:column;gap:18px" },
       el("section", "card", el("h3", null, "Buscar"), q, res),
       el("section", "card", el("h3", null, "Todas las páginas"), thumbs))));
