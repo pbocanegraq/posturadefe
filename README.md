@@ -11,7 +11,7 @@ Todo el contenido sale únicamente del folleto (`folleto/postura-de-fe.pdf`).
 | Módulo | Qué hace |
 |---|---|
 | **Simulacro** | 198 preguntas de selección (una o varias correctas) y 17 de desarrollo, por tema, con cronómetro o tiempo límite. Al revisar cada respuesta se ve el fragmento del folleto que la respalda y se puede abrir la página completa con el fragmento **resaltado en dorado**. |
-| **Juegos** | Concurso en vivo para la reunión (equipos, cuenta regresiva, puntos por rapidez, rachas, tabla y podio), Relámpago (verdadero o falso), Ascenso a la Torre de los Tesoros, Completa la cita, Parejas del loto (memoria) y Línea del tiempo. |
+| **Juegos** | Concurso en vivo para la reunión (equipos, cuenta regresiva, puntos por rapidez, rachas, tabla y podio), Relámpago (verdadero o falso), Ascenso a la Torre de los Tesoros, Completa la cita, Parejas del loto (memoria), Línea del tiempo y ¿Seguro? Preguntas capciosas. Cada juego tiene su animación (el peregrino que sube la torre, el bambú que crece, la carrera de equipos…). |
 | **Dinámicas** | Genera el plan de una reunión según tema, duración, tamaño del grupo, participantes y formato: apertura, rompehielo, lectura del folleto, diálogo, actividad y determinación. Se copia, se comparte por WhatsApp o se imprime. |
 | **Folleto** | Las 60 páginas con índice, buscador de palabras y enlace al PDF original. El diagrama del Gohonzon (pág. 14) se muestra completo, girado para leerse y ampliado. |
 

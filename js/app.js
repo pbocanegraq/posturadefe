@@ -456,6 +456,7 @@ const JUEGOS = [
   { id: "citas", ico: "📜", cls: "g3", t: "Completa la cita", d: "Elige la palabra que falta en los pasajes del Gosho y de Sensei.", f: completa },
   { id: "parejas", ico: "🪷", cls: "g4", t: "Parejas del loto", d: "Juego de memoria: une cada concepto con su significado.", f: parejas },
   { id: "cronologia", ico: "⏳", cls: "g5", t: "Línea del tiempo", d: "Ordena los sucesos del folleto, de Ashoka al Año de la Victoria.", f: cronologia },
+  { id: "capciosas", ico: "🪤", cls: "g7", t: "¿Seguro? Preguntas capciosas", d: "Preguntas con trampa: la opción equivocada suena muy bien. Apuesta si estás segurísimo… o cae en la trampa.", f: capciosas },
 ];
 function juegos(sub) {
   const j = JUEGOS.find(x => x.id === sub);
@@ -500,16 +501,22 @@ function relampago(card) {
   function go() {
     t0 = Date.now(); const tb = el("i", { style: "width:100%" }); const hud = el("div", "hud"); const vf = el("div", "vf-card"); let tq = Date.now();
     const bV = el("button", { class: "btn v", onclick: () => resp(true) }, "Verdadero"), bF = el("button", { class: "btn f", onclick: () => resp(false) }, "Falso");
-    card.replaceChildren(el("div", "timebar", tb), hud, vf, el("div", "vf-btns", bV, bF), el("p", "hint", "Atajo: tecla V o F."));
+    const zona = el("div", "vf-zona", vf);
+    card.replaceChildren(el("div", "timebar", tb), hud, zona, el("div", "vf-btns", bV, bF), el("p", "hint", "Atajo: tecla V o F."));
     const tecla = e => { if (e.key === "v" || e.key === "V") resp(true); if (e.key === "f" || e.key === "F") resp(false); };
     document.addEventListener("keydown", tecla); onCleanup(() => document.removeEventListener("keydown", tecla));
     const pintarHud = () => hud.replaceChildren(el("span", "big", pts + " pts"), racha > 1 ? el("span", "combo", "🔥 Racha x" + racha) : el("span"), el("span", "big", fmtTime(DUR - (Date.now() - t0) / 1000)));
-    const sigQ = () => { const q = lista[k++ % lista.length]; vf.textContent = q.s; vf.className = "vf-card"; vf.q = q; tq = Date.now(); };
+    const sigQ = () => { const q = lista[k++ % lista.length]; vf.textContent = q.s; vf.className = "vf-card"; void vf.offsetWidth; vf.classList.add("entra"); vf.q = q; tq = Date.now(); };
     function resp(v) {
       const q = vf.q; if (!q) return; const ok = q.v === v;
-      if (ok) { racha++; maxR = Math.max(maxR, racha); pts += Math.round(puntosRapidez((Date.now() - tq) / 1000, 10) / 10) + bonoRacha(racha) / 10; AUD.ok(); }
+      let gana = 0;
+      if (ok) { racha++; maxR = Math.max(maxR, racha); gana = Math.round(puntosRapidez((Date.now() - tq) / 1000, 10) / 10) + bonoRacha(racha) / 10; pts += gana; AUD.ok(); }
       else { racha = 0; errores.push(q); AUD.mal(); }
-      vf.classList.add(ok ? "flash-ok" : "flash-bad"); pintarHud(); vf.q = null; setTimeout(sigQ, 260);
+      vf.classList.add(ok ? "flash-ok" : "flash-bad", v ? "sale-v" : "sale-f"); vf.q = null; pintarHud();
+      flotar(zona, ok ? "+" + Math.round(gana) : "✗", ok ? "#2E9E5B" : "#C2413A");
+      if (ok && racha > 1) { const c = hud.querySelector(".combo"); if (c) c.classList.add("pop"); }
+      if (!ok) { zona.classList.remove("temblor"); void zona.offsetWidth; zona.classList.add("temblor"); }
+      setTimeout(sigQ, 380);
     }
     tick = setInterval(() => { const r = DUR - (Date.now() - t0) / 1000; tb.style.width = Math.max(0, 100 * r / DUR) + "%"; if (r <= 5 && r > 0) AUD.tic(); pintarHud(); if (r <= 0) fin(); }, 1000);
     onCleanup(() => clearInterval(tick)); sigQ(); pintarHud();
@@ -523,59 +530,129 @@ function relampago(card) {
 }
 
 // ── Ascenso a la Torre de los Tesoros
+// Escena animada: una torre de 12 pisos que se estrecha hacia la cima y un peregrino que sube
+// un piso por cada acierto; si falla, resbala hasta el último piso seguro.
+const PEREGRINO = '<svg viewBox="0 0 40 64" aria-hidden="true"><ellipse cx="20" cy="61" rx="11" ry="2.6" fill="rgba(0,0,0,.28)"/>'
+  + '<g class="pierna p1"><rect x="14" y="44" width="5" height="15" rx="2.5" fill="#3a2a1c"/></g><g class="pierna p2"><rect x="21" y="44" width="5" height="15" rx="2.5" fill="#3a2a1c"/></g>'
+  + '<path d="M9 26c0-5 5-8 11-8s11 3 11 8l3 22H6z" fill="#E2A93B"/><path d="M20 18c6 0 11 3 11 8l3 22H20z" fill="#C98A12"/>'
+  + '<path d="M12 22l9 13 8-13" fill="none" stroke="#B4492B" stroke-width="3" stroke-linecap="round"/>'
+  + '<g class="brazo"><path d="M10 27l-5 11" stroke="#E7B98C" stroke-width="4" stroke-linecap="round"/></g><path d="M30 27l4 10" stroke="#E7B98C" stroke-width="4" stroke-linecap="round"/>'
+  + '<circle cx="20" cy="11" r="8" fill="#E7B98C"/><path d="M12 10a8 8 0 0 1 16 0c-2-3-5-4-8-4s-6 1-8 4z" fill="#1C1A2B"/><circle cx="17" cy="12" r="1" fill="#1C1A2B"/><circle cx="23" cy="12" r="1" fill="#1C1A2B"/></svg>';
+function escenaTorre(N, PTS) {
+  const esc = el("div", { class: "escena", role: "img", "aria-label": "Torre de los Tesoros" });
+  esc.append(el("div", "luna"), ...Array.from({ length: 18 }, () => { const e = el("i", "astro"); e.style.left = Math.random() * 100 + "%"; e.style.top = Math.random() * 45 + "%"; e.style.animationDelay = Math.random() * 3 + "s"; return e; }));
+  const BASE = 7, ALTO = 82 / N; // en % de la escena
+  const pisos = PTS.slice(0, N).map((p, i) => {
+    const ancho = 92 - i * (44 / Math.max(1, N - 1));
+    const d = el("div", { class: "nivel" + ((i === 3 || i === 7) ? " seguro" : ""), style: `bottom:${BASE + i * ALTO}%;height:${ALTO - .8}%;width:${ancho}%` },
+      el("span", null, `${i + 1} · ${p.toLocaleString("es")}`));
+    esc.append(d); return d;
+  });
+  const remate = el("div", { class: "remate", style: `bottom:${BASE + N * ALTO}%` }, el("span", "joya"), el("span", "rayos"));
+  const suelo = el("div", "suelo");
+  const caminante = el("div", { class: "caminante", html: PEREGRINO });
+  esc.append(remate, suelo, caminante);
+  const altura = n => n >= N ? BASE + N * ALTO + 2 : BASE + n * ALTO; // sobre el piso n (0 = suelo)
+  function ir(n, modo) {
+    caminante.classList.remove("sube", "cae", "salta");
+    void caminante.offsetWidth;
+    caminante.classList.add(modo || "sube");
+    caminante.style.bottom = (n === 0 ? 1.5 : altura(n)) + "%";
+    pisos.forEach((d, i) => { d.classList.toggle("hecho", i < n); d.classList.toggle("actual", i === n); });
+    if (n >= N) { remate.classList.add("brilla"); esc.classList.add("cima"); }
+  }
+  caminante.style.bottom = "1.5%";
+  pisos[0] && pisos[0].classList.add("actual");
+  return { esc, ir };
+}
 function torre(card) {
   card.replaceChildren(el("h2", null, "Ascenso a la Torre de los Tesoros"),
-    el("p", "muted", "Responde doce preguntas para llegar a la cima. Los pisos 4 y 8 son seguros: si fallas, conservas lo alcanzado. Tienes dos comodines."),
+    el("p", "muted", "Responde doce preguntas para llegar a la cima. Con cada acierto, el peregrino sube un piso. Los pisos 4 y 8 son seguros: si fallas, resbala hasta el último piso seguro. Tienes dos comodines."),
     el("h3", null, "Elige el tema"), selectorTema(go));
   function go(tema) {
     const pool = shuffle(B.sel.filter(q => q.a.length === 1 && (!tema || q.t == tema)));
     const N = Math.min(12, pool.length); let piso = 0, comod = { mitad: true, pista: true };
-    const pisos = el("div", "pisos"); const zona = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
-    card.replaceChildren(el("div", "torre", pisos, zona));
     const PTS = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 100000];
-    const pintarPisos = () => pisos.replaceChildren(...PTS.slice(0, N).map((p, i) => el("div", { class: "piso" + (i < piso ? " hecho" : "") + (i === piso ? " actual" : "") + ((i === 3 || i === 7) ? " seguro" : "") }, `${i + 1}. ${p.toLocaleString("es")}`)));
+    const T = escenaTorre(N, PTS);
+    const zona = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+    card.replaceChildren(el("div", "torre", T.esc, zona));
     function preguntar() {
-      pintarPisos(); const q = pool[piso];
+      const q = pool[piso];
       const opciones = shuffle([{ t: q.a[0], ok: true }, ...shuffle(q.d).slice(0, 3).map(t => ({ t, ok: false }))]);
       const opts = el("div", "opts");
       const bMitad = el("button", { class: "btn linea sm", disabled: !comod.mitad, onclick: () => { comod.mitad = false; bMitad.disabled = true; let q2 = 0; opts.querySelectorAll(".opt").forEach((b, k) => { if (!opciones[k].ok && q2 < 2) { b.classList.add("gone"); q2++; } }); } }, "½ Mitad");
       const bPista = el("button", { class: "btn linea sm", disabled: !comod.pista, onclick: () => { comod.pista = false; bPista.disabled = true; abrirVisor({ paginas: rango(q.p).map(pdfDe), titulo: "Pista: la respuesta está en esta página", sinResaltar: true }); } }, "📖 Pista del folleto");
       opciones.forEach((o, k) => opts.append(el("button", { class: "opt", type: "button", onclick: () => elegir(k) }, el("span", "box", LETRAS[k]), el("span", null, o.t))));
-      zona.replaceChildren(el("div", "hud", el("span", { class: "tag", "data-t": q.t }, temaNombre(q.t)), el("span", "big", "Piso " + (piso + 1))), el("p", "qtext", q.q), opts, el("div", "comodines", bMitad, bPista));
+      zona.replaceChildren(el("div", "hud", el("span", { class: "tag", "data-t": q.t }, temaNombre(q.t)), el("span", "big", "Piso " + (piso + 1) + " de " + N)), el("p", "qtext", q.q), opts, el("div", "comodines", bMitad, bPista));
       function elegir(k) {
         opts.querySelectorAll(".opt").forEach((b, j) => { b.disabled = true; if (opciones[j].ok) b.classList.add("ok"); else if (j === k) b.classList.add("bad"); });
         const ok = opciones[k].ok; registrar(q.t, ok);
-        if (ok) { AUD.ok(); piso++; zona.append(bloqueCita(q), el("button", { class: "btn oro", onclick: () => piso >= N ? ganar() : preguntar() }, piso >= N ? "¡Llegar a la cima!" : "Subir al piso " + (piso + 1) + " ↑")); }
-        else {
+        if (ok) {
+          AUD.ok(); piso++; T.ir(piso, piso >= N ? "salta" : "sube"); flotar(T.esc, "+" + PTS[piso - 1].toLocaleString("es"));
+          if (piso >= N) confeti(80);
+          zona.append(bloqueCita(q), el("button", { class: "btn oro", onclick: () => piso >= N ? ganar() : preguntar() }, piso >= N ? "¡Llegaste a la cima! Ver resultado" : "Seguir al piso " + (piso + 1) + " ↑"));
+        } else {
           AUD.mal(); const seguro = piso >= 8 ? 8 : piso >= 4 ? 4 : 0; const puntos = seguro ? PTS[seguro - 1] : 0;
+          setTimeout(() => T.ir(seguro, "cae"), 350);
           zona.append(bloqueCita(q), el("button", { class: "btn", onclick: () => finJuego(card, "Fin del ascenso", puntos, "torre", el("p", null, `Llegaste al piso ${piso + 1}. Conservas el piso seguro ${seguro || "inicial"}.`), () => torre(card)) }, "Ver resultado"));
         }
       }
     }
-    function ganar() { pintarPisos(); finJuego(card, "¡Llegaste a la cima de la Torre!", PTS[N - 1], "torre", el("p", null, "«Podemos hacer brillar la Torre de los Tesoros en nuestro interior» (pág. 6)."), () => torre(card)); }
+    function ganar() { finJuego(card, "¡Llegaste a la cima de la Torre!", PTS[N - 1], "torre", el("p", null, "«Podemos hacer brillar la Torre de los Tesoros en nuestro interior» (pág. 6)."), () => torre(card)); }
     preguntar();
   }
+}
+// Texto que sube y se desvanece (puntos ganados)
+function flotar(cont, texto, color) {
+  const f = el("span", "flota", texto); if (color) f.style.color = color;
+  cont.style.position = cont.style.position || "relative"; cont.append(f); setTimeout(() => f.remove(), 1400);
+}
+
+// Hace volar una copia del texto desde un botón hasta su destino (p. ej. el hueco de la cita).
+function volar(desde, hasta, texto, listo) {
+  const r1 = desde.getBoundingClientRect(), r2 = hasta.getBoundingClientRect();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !r1.width) { listo(); return; }
+  const f = el("span", "vuela", texto); f.style.left = r1.left + "px"; f.style.top = r1.top + "px"; document.body.append(f);
+  const dx = r2.left + r2.width / 2 - (r1.left + f.offsetWidth / 2), dy = r2.top - r1.top;
+  requestAnimationFrame(() => { f.style.transform = `translate(${dx}px,${dy}px) scale(.9)`; f.style.opacity = ".2"; });
+  setTimeout(() => { f.remove(); listo(); }, 520);
 }
 
 // ── Completa la cita
 function completa(card) {
-  const lista = shuffle(B.citas).slice(0, 10); let k = 0, pts = 0; const err = [];
+  const lista = shuffle(B.citas).slice(0, 10); let k = 0, pts = 0, aciertos = 0; const err = [];
   function ronda() {
     const q = lista[k];
     const partes = q.texto.split(/\[\[.+?\]\]/);
     const hueco = el("span", "hueco", "      ");
     const opciones = shuffle([q.palabra, ...q.d]);
     const pal = el("div", "palabras", opciones.map(w => el("button", { class: "opt", type: "button", onclick: e => elegir(w, e.currentTarget) }, el("span", null, w))));
-    card.replaceChildren(el("div", "hud", el("span", "big", `${k + 1}/${lista.length}`), el("span", "big", pts + " pts")),
-      el("div", "cita-juego", "«" + partes[0], hueco, partes[1] + "»", el("span", "fuente", q.fuente)), pal);
+    const bambu = el("div", { class: "bambu", "aria-label": `Bambú: ${aciertos} de ${lista.length} nudos` },
+      Array.from({ length: lista.length }, (_, i) => el("span", "nudo" + (i < aciertos ? " crecido" : ""), i % 2 ? el("i", "hoja-b der") : el("i", "hoja-b izq"))));
+    const ptsLbl = el("span", "big", pts + " pts");
+    card.replaceChildren(el("div", "hud", el("span", "big", `${k + 1}/${lista.length}`), ptsLbl),
+      el("div", "completa-zona", el("div", "cita-juego", "«" + partes[0], hueco, partes[1] + "»", el("span", "fuente", q.fuente)), bambu), pal);
     function elegir(w, b) {
       const ok = w === q.palabra; pal.querySelectorAll(".opt").forEach(x => { x.disabled = true; if (x.textContent === q.palabra) x.classList.add("ok"); });
-      if (!ok) { b.classList.add("bad"); err.push(q); AUD.mal(); } else { pts += 100; AUD.ok(); }
-      hueco.textContent = q.palabra; registrar(q.t, ok);
+      if (!ok) { b.classList.add("bad"); err.push(q); AUD.mal(); hueco.classList.add("temblor"); } else { pts += 100; aciertos++; AUD.ok(); }
+      volar(b, hueco, w, () => {
+        hueco.textContent = q.palabra; hueco.classList.add(ok ? "lleno" : "corregido");
+        if (ok) { const n = bambu.children[aciertos - 1]; if (n) n.classList.add("crecido", "brota"); ptsLbl.textContent = pts + " pts"; flotar(hueco.parentNode, "+100"); }
+      });
+      registrar(q.t, ok);
       card.append(bloqueCita(q, "En el folleto"), el("button", { class: "btn oro", onclick: () => { k++; k < lista.length ? ronda() : finJuego(card, "¡Citas completadas!", pts, "citas", null, () => completa(card)); } }, k + 1 < lista.length ? "Siguiente cita →" : "Ver resultado"));
     }
   }
   ronda();
+}
+
+// Pequeña lluvia de pétalos de loto alrededor de un elemento.
+function petalos(cont) {
+  for (let i = 0; i < 8; i++) {
+    const p = el("i", "petalo"); const a = (i / 8) * Math.PI * 2;
+    p.style.setProperty("--dx", Math.cos(a) * 60 + "px"); p.style.setProperty("--dy", Math.sin(a) * 50 + "px"); p.style.setProperty("--r", (a * 57) + "deg");
+    cont.append(p); setTimeout(() => p.remove(), 900);
+  }
 }
 
 // ── Parejas (memoria)
@@ -594,10 +671,11 @@ function parejas(card) {
         b.classList.add("up"); b.setAttribute("aria-label", c.txt); abiertas.push([b, c]); AUD.tic();
         if (abiertas.length === 2) {
           movs++; const [[b1, c1], [b2, c2]] = abiertas;
-          if (c1.id === c2.id && c1.izq !== c2.izq) { b1.classList.add("done"); b2.classList.add("done"); hechas++; abiertas = []; AUD.ok();
+          if (c1.id === c2.id && c1.izq !== c2.izq) { b1.classList.add("done"); b2.classList.add("done"); petalos(b1); petalos(b2); hechas++; abiertas = []; AUD.ok();
             if (hechas === set.pares.length) setTimeout(() => { const s = Math.round((Date.now() - t0) / 1000); const pts = Math.max(100, set.pares.length * 300 - movs * 20 - s * 2);
               finJuego(card, "¡Todas las parejas!", pts, "parejas", el("div", null, el("p", null, `${movs} movimientos · ${fmtTime(s)}`), el("figure", "cita", el("span", "lbl", "Repasa en el folleto · " + locTxt(set.p)), el("ul", null, set.pares.map(([a, b]) => el("li", null, el("b", null, a + ": "), b))))), () => parejas(card)); }, 600);
-          } else { bloqueo = true; setTimeout(() => { b1.classList.remove("up"); b2.classList.remove("up"); abiertas = []; bloqueo = false; }, 950); }
+          } else { bloqueo = true; setTimeout(() => { b1.classList.add("no"); b2.classList.add("no"); }, 450);
+            setTimeout(() => { b1.classList.remove("up", "no"); b2.classList.remove("up", "no"); abiertas = []; bloqueo = false; }, 1050); }
           info.replaceChildren(el("span", "big", `${hechas}/${set.pares.length}`), el("span", "muted", movs + " movimientos"));
         }
       });
@@ -623,8 +701,9 @@ function cronologia(card) {
   };
   comp.addEventListener("click", () => {
     const bien = ev.slice().sort((a, b) => a.orden - b.orden); let aciertos = 0;
+    lista.classList.add("revelada");
     lista.replaceChildren(...orden.map((e, i) => { const ok = e === bien[i]; if (ok) aciertos++;
-      return el("li", null, el("button", { class: ok ? "ok" : "bad", type: "button", onclick: () => abrirVisor({ paginas: rango(e.p).map(pdfDe), titulo: e.fecha }) }, el("span", "ord", String(i + 1)), el("span", "fecha", e.fecha), el("span", null, e.evento))); }));
+      return el("li", { style: `--i:${i}` }, el("button", { class: ok ? "ok" : "bad", type: "button", onclick: () => abrirVisor({ paginas: rango(e.p).map(pdfDe), titulo: e.fecha }) }, el("span", "ord", String(i + 1)), el("span", "fecha", e.fecha), el("span", null, e.evento))); }));
     aciertos === ev.length ? AUD.ok() : AUD.mal(); comp.remove();
     card.append(el("p", "medal", `${aciertos} de ${ev.length} en su lugar`),
       el("p", "hint", "Toca un suceso para ver la página del folleto que lo cuenta."),
@@ -634,6 +713,55 @@ function cronologia(card) {
   });
   card.replaceChildren(el("h2", null, "Línea del tiempo"), el("p", "muted", "Toca los sucesos en el orden en que ocurrieron, del más antiguo al más reciente. Toca de nuevo para desmarcar."), lista, comp);
   pintar();
+}
+
+// ── ¿Seguro? Preguntas capciosas
+// Cada pregunta tiene una opción «trampa» muy parecida a la correcta. Tras elegir, el jugador apuesta:
+// «¡Segurísimo!» (+200 / −100) o «Creo que sí» (+100 / 0). Al fallar, la trampa se cierra sobre su opción.
+function capciosas(card) {
+  card.replaceChildren(el("h2", null, "¿Seguro? Preguntas capciosas"),
+    el("p", "muted", "Cada pregunta esconde una trampa: una opción que suena correcta y hasta aparece en la misma página del folleto. Elige tu respuesta y luego apuesta: si estás segurísimo ganas el doble… pero si caes, pierdes puntos."),
+    el("h3", null, "Elige un tema"), selectorTema(t => go(t)));
+  function go(tema) {
+    const base = B.capciosas.filter(q => !tema || q.t == tema);
+    const lista = shuffle(base).slice(0, Math.min(10, base.length)); let k = 0, pts = 0, esquivadas = 0; const err = [];
+    function ronda() {
+      const q = lista[k];
+      const opciones = shuffle([{ t: q.a, ok: true }, ...q.d.map(t => ({ t, ok: false }))]);
+      const ptsLbl = el("span", "big", pts + " pts");
+      const lupa = el("div", { class: "lupa", "aria-hidden": "true" }, "🔍");
+      let elegida = -1;
+      const apuesta = el("div", "apuesta oculto",
+        el("b", null, "¿Seguro?"),
+        el("button", { class: "btn oro", type: "button", onclick: () => revelar(true) }, "🔒 ¡Segurísimo! (+200 / −100)"),
+        el("button", { class: "btn linea", type: "button", onclick: () => revelar(false) }, "🤔 Creo que sí (+100 / 0)"));
+      const opts = el("div", "opts", opciones.map((o, j) => el("button", { class: "opt", type: "button", "aria-pressed": "false", onclick: e => {
+        elegida = j; opts.querySelectorAll(".opt").forEach(x => x.setAttribute("aria-pressed", "false")); e.currentTarget.setAttribute("aria-pressed", "true");
+        apuesta.classList.remove("oculto"); AUD.tic(); } }, el("span", "box", LETRAS[j]), el("span", null, o.t))));
+      card.replaceChildren(el("div", "hud", el("span", "big", `${k + 1}/${lista.length}`), el("span", { class: "tag", "data-t": q.t }, temaNombre(q.t)), ptsLbl),
+        el("div", "capc-q", lupa, el("p", "qtext", q.q)), opts, apuesta);
+      function revelar(seguro) {
+        const ok = opciones[elegida].ok; const gana = ok ? (seguro ? 200 : 100) : (seguro ? -100 : 0);
+        pts += gana; ptsLbl.textContent = pts + " pts"; registrar(q.t, ok); apuesta.remove();
+        const botones = [...opts.querySelectorAll(".opt")];
+        botones.forEach((b, j) => { b.disabled = true; if (opciones[j].ok) b.classList.add(j === elegida ? "ok" : "missed"); });
+        const mia = botones[elegida];
+        if (ok) { esquivadas++; AUD.ok(); mia.append(el("span", "escudo", "🛡️")); flotar(mia, (gana > 0 ? "+" : "") + gana, "#2E9E5B"); }
+        else { err.push(q); AUD.mal(); mia.classList.add("bad", "atrapada"); mia.append(el("span", "cepo", "🪤")); if (gana) flotar(mia, String(gana), "#C2413A"); }
+        lupa.classList.add(ok ? "feliz" : "triste");
+        card.append(el("div", "verdict " + (ok ? "ok" : "bad"), el("span", "ico", ok ? "✓" : "✗"), ok ? (seguro ? "¡Esquivaste la trampa con total seguridad!" : "¡Bien! Esquivaste la trampa.") : "¡Caíste en la trampa!"),
+          el("div", "trampa", el("b", null, "🪤 La trampa"), el("p", null, q.trampa)), bloqueCita(q),
+          el("button", { class: "btn oro", onclick: () => { k++; k < lista.length ? ronda() : fin(); } }, k + 1 < lista.length ? "Siguiente pregunta →" : "Ver resultado"));
+      }
+    }
+    function fin() {
+      const extra = el("div", null, el("p", "medal", `Esquivaste ${esquivadas} de ${lista.length} trampas`),
+        err.length ? el("div", null, el("h3", { style: "margin:6px 0 10px" }, "Las trampas en las que caíste"),
+          el("ul", "review", err.map(q => el("li", null, el("span", "q", q.q), el("span", "a", "Respuesta: " + q.a), el("span", "hint", "🪤 " + q.trampa), bloqueCita(q))))) : el("p", null, "¡Ninguna trampa pudo contigo! 🛡️"));
+      finJuego(card, "¡Fin de las preguntas capciosas!", Math.max(0, pts), "capciosas", extra, () => capciosas(card));
+    }
+    ronda();
+  }
 }
 
 // ── Concurso en vivo (pantalla compartida para la reunión)
@@ -718,13 +846,34 @@ function concurso(card) {
       const orden = eqs.slice().sort((a, b) => b.pts - a.pts);
       const ultima = k + 1 >= qs.length;
       card.replaceChildren(el("h2", null, ultima ? "¡Resultado final!" : "Tabla de posiciones"),
-        ultima ? podio(orden) : el("div", { style: "display:flex;flex-direction:column;gap:8px" }, orden.map((e, i) => el("div", { class: "eq eq" + ((e.i % 4) + 1), style: `display:flex;justify-content:space-between;align-items:center;animation:rise .4s var(--ease) ${i * 90}ms both` },
-          el("span", null, `${i + 1}. ${e.n}` + (e.racha > 1 ? `  🔥${e.racha}` : "")), el("b", { style: "font-size:28px" }, e.pts.toLocaleString("es"))))),
+        ultima ? podio(orden) : carrera(orden),
         el("div", "row", ultima ? el("button", { class: "btn oro", onclick: () => { card.classList.remove("proyector"); concurso(card); } }, "Nuevo concurso")
           : el("button", { class: "btn oro", onclick: () => { k++; pregunta(); } }, "Siguiente pregunta →")));
       if (ultima) { confeti(160); AUD.fanfarria(); }
     }
     pregunta();
+  }
+  // Tabla animada como carrera: cada equipo avanza por su carril desde los puntos que tenía.
+  function carrera(orden) {
+    const max = Math.max(1, ...orden.map(e => e.pts));
+    const filas = orden.map((e, i) => {
+      const antes = e.prev ?? 0, posAntes = e.pos ?? i; const sube = posAntes - i;
+      const corredor = el("span", "corredor", el("span", "ficha", e.n.slice(0, 1).toUpperCase()));
+      corredor.style.left = (100 * antes / max) + "%";
+      const num = el("b", "pts-eq", antes.toLocaleString("es"));
+      const fila = el("div", { class: "carril eq" + ((e.i % 4) + 1), style: `animation:rise .4s var(--ease) ${i * 90}ms both` },
+        el("span", "pos", String(i + 1)), el("span", "nom", e.n + (e.racha > 1 ? ` 🔥${e.racha}` : "") + (sube > 0 ? " ▲" : sube < 0 ? " ▼" : "")),
+        el("span", "pista", corredor), num);
+      setTimeout(() => { corredor.style.left = (100 * e.pts / max) + "%"; corredor.classList.add("corre"); contar(num, antes, e.pts); }, 350 + i * 90);
+      setTimeout(() => corredor.classList.remove("corre"), 1700 + i * 90);
+      e.prev = e.pts; e.pos = i; return fila;
+    });
+    return el("div", "carrera", filas);
+  }
+  function contar(nodo, de, a) {
+    const t0 = performance.now(), D = 1100;
+    const paso = t => { const x = Math.min(1, (t - t0) / D); nodo.textContent = Math.round(de + (a - de) * (1 - Math.pow(1 - x, 3))).toLocaleString("es"); if (x < 1) requestAnimationFrame(paso); };
+    requestAnimationFrame(paso);
   }
   function podio(orden) {
     const alt = [150, 110, 80]; const pos = [1, 0, 2];
@@ -751,12 +900,13 @@ function dinamicas() {
     el("div", "field", el("b", null, "Tamaño del grupo"), seg("grupo", [["pequeño", "Pequeño (hasta 8)"], ["mediano", "Mediano (9 a 20)"], ["grande", "Grande (más de 20)"]], prev.grupo)),
     el("div", "field", el("b", null, "Participantes"), seg("publico", [["general", "General"], ["jovenes", "Jóvenes"], ["nuevos", "Nuevos miembros e invitados"], ["lideres", "Responsables"]], prev.publico)),
     el("div", "field", el("b", null, "Formato"), seg("formato", [["presencial", "Presencial"], ["virtual", "Virtual"]], prev.formato)),
+    el("div", "field", el("b", null, "Actividad"), seg("act", [["azar", "Sorpréndeme"], ...B.actividades.map(a => [a.clave, a.nombre])], prev.act || "azar")),
     el("div", "row", el("button", { class: "btn oro", onclick: () => generar() }, "✨ Generar dinámica")));
   const salida = el("div");
   wrap.append(form, el("div", { style: "height:18px" }), salida);
   const v = n => form.querySelector(`input[name=${n}]:checked`).value;
   function generar() {
-    const o = { tema: v("tema"), dur: Number(v("dur")), grupo: v("grupo"), publico: v("publico"), formato: v("formato") };
+    const o = { tema: v("tema"), dur: Number(v("dur")), grupo: v("grupo"), publico: v("publico"), formato: v("formato"), act: v("act") };
     ls.set("din", o);
     const t = o.tema === "azar" ? pick(Object.keys(B.temas)) : o.tema;
     salida.replaceChildren(plan(t, o)); salida.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -770,7 +920,9 @@ function dinamicas() {
     if (o.publico === "jovenes") preg.push("¿Cómo vivirías este punto en tus estudios, tu trabajo o tus redes sociales?");
     const rompe = pick(B.rompehielos);
     const acts = B.actividades.filter(a => a.grupo === o.grupo || (o.grupo !== "pequeño" && a.grupo === "mediano") || a.grupo === "pequeño");
-    const act = pick(acts.length ? acts : B.actividades);
+    const act = B.actividades.find(a => a.clave === o.act) || pick(acts.length ? acts : B.actividades);
+    // Preguntas capciosas del tema (o de otros si faltan) para la actividad «¿Verdad o trampa?»
+    const capc = act.clave === "capciosas" ? shuffle(B.capciosas.filter(q => q.t == t)).concat(shuffle(B.capciosas.filter(q => q.t != t))).slice(0, o.dur >= 60 ? 5 : 3) : [];
     const cierre = pick(B.cierres);
     const citaFinal = pick(B.citas.filter(c => c.t == t).concat(B.citas.filter(c => c.t != t)).slice(0, 4));
     const virtual = o.formato === "virtual";
@@ -794,8 +946,12 @@ function dinamicas() {
     txt.push(`4. Diálogo (${base.dialogo}′): ` + preg.map(p => "• " + p).join(" "));
     const aPasos = act.pasos.map(p => virtual ? p.replace("mesas o salas virtuales", "salas virtuales").replace("hoja", "documento compartido") : p);
     pasos.push(paso(m(base.act), base.act, "🎯 Actividad: " + act.nombre, el("ol", null, aPasos.map(p => el("li", null, p))),
-      ["duelo", "torre"].includes(act.clave) ? el("a", { class: "btn sm linea", href: act.clave === "duelo" ? "#juegos-concurso" : "#juegos-torre", style: "margin-top:10px" }, "Abrir el juego") : null));
+      capc.length ? el("div", "capc-lista", capc.map((q, i) => el("details", "capc-item",
+        el("summary", null, el("b", null, `${i + 1}. ${q.q}`), el("ol", { type: "A" }, shuffle([q.a, ...q.d]).map(x => el("li", null, x)))),
+        el("p", null, el("b", null, "Respuesta: "), q.a), el("p", "hint", "🪤 " + q.trampa), bloqueCita(q)))) : null,
+      ["duelo", "torre", "capciosas"].includes(act.clave) ? el("a", { class: "btn sm linea", href: { duelo: "#juegos-concurso", torre: "#juegos-torre", capciosas: "#juegos-capciosas" }[act.clave], style: "margin-top:10px" }, "Abrir el juego") : null));
     txt.push(`5. Actividad «${act.nombre}» (${base.act}′): ${aPasos.join(" ")}`);
+    capc.forEach((q, i) => txt.push(`   ${i + 1}) ${q.q} — Respuesta: ${q.a}. Trampa: ${q.trampa} (pág. ${q.p})`));
     pasos.push(paso(m(base.cierre), base.cierre, "🌅 Determinación y cierre", el("p", null, cierre), bloqueCita(citaFinal, "Cita para cerrar")));
     txt.push(`6. Cierre (${base.cierre}′): ${cierre} Cita: «${citaFinal.c}» (pág. ${citaFinal.p})`);
     txt.push("", "Generado con la app de estudio «Postura de Fe».");

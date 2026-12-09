@@ -243,7 +243,7 @@ textarea{width:100%;min-height:150px;resize:vertical}
 .gcard p{font-size:14px;opacity:.9}
 .gcard .best{font-size:12px;font-weight:700;opacity:.85;background:rgba(255,255,255,.16);align-self:flex-start;padding:3px 10px;border-radius:99px}
 .g1{background:linear-gradient(135deg,#D24F76,#8C2A60)} .g2{background:linear-gradient(135deg,#E2A93B,#B4492B)} .g3{background:linear-gradient(135deg,#2A3380,#0F1330)}
-.g4{background:linear-gradient(135deg,#0F7C78,#2F7A4C)} .g5{background:linear-gradient(135deg,#6D3FA3,#2A3380)} .g6{background:linear-gradient(135deg,#1A2050,#B4492B)}
+.g4{background:linear-gradient(135deg,#0F7C78,#2F7A4C)} .g5{background:linear-gradient(135deg,#6D3FA3,#2A3380)} .g6{background:linear-gradient(135deg,#1A2050,#B4492B)}  .g7{background:linear-gradient(135deg,#B4492B,#E2A93B)}
 .gcard::after{content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(circle at 90% 10%,rgba(255,255,255,.08) 0 2px,transparent 2px 22px)}
 .stage{min-height:420px}
 .hud{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
@@ -371,3 +371,136 @@ textarea{width:100%;min-height:150px;resize:vertical}
 .stage:fullscreen{overflow:auto;padding:4vh 5vw;background:var(--bg);border-radius:0}
 .stage:fullscreen .qtext{font-size:clamp(28px,3.4vw,46px)}
 @media (max-width:480px){.visor .bar .tit small{display:none}.visor .bar{gap:6px}}
+
+/* ── Animaciones de los juegos */
+.torre{grid-template-columns:minmax(0,300px) minmax(0,1fr);align-items:start}
+@media (max-width:720px){.torre{grid-template-columns:minmax(0,1fr)}}
+.escena{position:relative;height:520px;border-radius:18px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(ellipse at 50% 110%,rgba(226,169,59,.35),transparent 60%),linear-gradient(180deg,#0B0E24 0%,#1A2050 60%,#2A3380 100%)}
+@media (max-width:720px){.escena{height:260px}}
+.escena .luna{position:absolute;top:6%;right:10%;width:38px;height:38px;border-radius:50%;background:#FBF0D6;box-shadow:0 0 30px rgba(251,240,214,.6),inset -8px -4px 0 #E9DDB8}
+.escena .astro{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.7;animation:titila 3s ease-in-out infinite}
+@keyframes titila{50%{opacity:.15}}
+.escena .suelo{position:absolute;left:0;right:0;bottom:0;height:7%;background:linear-gradient(180deg,#2F7A4C,#1E5234)}
+.nivel{position:absolute;left:50%;transform:translateX(-50%);border-radius:6px 6px 2px 2px;
+  background:linear-gradient(180deg,#B88A3E,#8A5F22);border-top:3px solid #F4C96B;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),0 2px 0 rgba(0,0,0,.25);
+  display:flex;align-items:center;justify-content:flex-end;padding-right:8px;transition:background .5s,box-shadow .5s,filter .5s;filter:saturate(.55) brightness(.75)}
+.nivel span{font-size:11px;font-weight:800;color:#FBF0D6;text-shadow:0 1px 2px rgba(0,0,0,.5);white-space:nowrap}
+.nivel::before,.nivel::after{content:"";position:absolute;top:22%;width:7px;height:45%;border-radius:4px 4px 0 0;background:rgba(15,19,48,.55)}
+.nivel::before{left:14%}.nivel::after{left:26%}
+.nivel.seguro{border-top-color:#fff}
+.nivel.seguro span::before{content:"🛡 "}
+.nivel.hecho{filter:none;background:linear-gradient(180deg,#F4C96B,#C98A12)}
+.nivel.hecho span{color:#3a2a0c;text-shadow:none}
+.nivel.actual{filter:none;box-shadow:0 0 0 2px #F4C96B,0 0 22px rgba(244,201,107,.75);animation:latido 1.6s ease-in-out infinite}
+@keyframes latido{50%{box-shadow:0 0 0 2px #F4C96B,0 0 34px rgba(244,201,107,.95)}}
+.remate{position:absolute;left:50%;transform:translateX(-50%);width:0;height:0}
+.remate .joya{position:absolute;left:-12px;bottom:0;width:24px;height:30px;background:linear-gradient(180deg,#FBF0D6,#E2A93B);clip-path:polygon(50% 0,100% 60%,50% 100%,0 60%);filter:drop-shadow(0 0 6px rgba(244,201,107,.8))}
+.remate .rayos{position:absolute;left:-90px;bottom:-75px;width:180px;height:180px;border-radius:50%;opacity:0;
+  background:repeating-conic-gradient(rgba(244,201,107,.55) 0 8deg,transparent 8deg 22deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 70%);mask:radial-gradient(circle,#000 20%,transparent 70%)}
+.remate.brilla .rayos{opacity:1;animation:gira 8s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+.escena.cima{background:radial-gradient(ellipse at 50% 15%,rgba(244,201,107,.45),transparent 55%),linear-gradient(180deg,#1A2050 0%,#2A3380 60%,#3442A0 100%)}
+.caminante{position:absolute;left:50%;width:34px;height:54px;margin-left:-40px;z-index:3;transition:bottom .9s cubic-bezier(.45,0,.3,1.3)}
+@media (max-width:720px){.caminante{width:26px;height:42px;margin-left:-30px}}
+.caminante svg{width:100%;height:100%;overflow:visible}
+.caminante .pierna{transform-box:fill-box;transform-origin:50% 0}
+.caminante.sube .p1{animation:paso .3s ease-in-out 3 alternate}
+.caminante.sube .p2{animation:paso .3s ease-in-out 3 alternate-reverse}
+.caminante.sube svg{animation:rebote .3s ease-in-out 3}
+@keyframes paso{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
+@keyframes rebote{50%{transform:translateY(-14%)}}
+.caminante.cae{transition:bottom 1.1s cubic-bezier(.55,0,1,.45)}
+.caminante.cae svg{animation:tambalea 1.1s ease-in-out}
+@keyframes tambalea{0%{transform:rotate(0)}25%{transform:rotate(-25deg)}50%{transform:rotate(18deg)}75%{transform:rotate(-10deg)}100%{transform:rotate(0)}}
+.caminante.salta svg{animation:festeja .6s ease-in-out 4}
+.caminante.salta .brazo{transform-box:fill-box;transform-origin:100% 0;animation:saluda .3s ease-in-out 8 alternate}
+@keyframes festeja{50%{transform:translateY(-30%) scale(1.08)}}
+@keyframes saluda{to{transform:rotate(130deg)}}
+.flota{position:absolute;left:50%;top:40%;transform:translateX(-50%);font-family:var(--f-d);font-weight:600;font-size:28px;color:var(--oro-claro);text-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none;z-index:5;animation:flota 1.4s var(--ease) forwards;white-space:nowrap}
+@keyframes flota{0%{opacity:0;transform:translate(-50%,10px) scale(.7)}20%{opacity:1;transform:translate(-50%,0) scale(1.1)}100%{opacity:0;transform:translate(-50%,-60px) scale(1)}}
+
+/* Relámpago: la tarjeta sale hacia el lado elegido */
+.vf-zona{position:relative;overflow:hidden;padding:6px;margin:-6px}
+.vf-card.entra{animation:entraVF .35s var(--pop) both}
+.vf-card.sale-v{animation:saleV .38s ease-in forwards}
+.vf-card.sale-f{animation:saleF .38s ease-in forwards}
+@keyframes entraVF{from{opacity:0;transform:translateY(24px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes saleV{to{opacity:0;transform:translateX(70%) rotate(10deg)}}
+@keyframes saleF{to{opacity:0;transform:translateX(-70%) rotate(-10deg)}}
+.combo.pop{display:inline-block;animation:pulso .45s var(--pop)}
+@keyframes pulso{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+.temblor{animation:temblor .4s}
+@keyframes temblor{0%,100%{transform:none}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+
+
+/* Completa la cita: la palabra vuela al hueco y crece un bambú */
+.vuela{position:fixed;z-index:200;pointer-events:none;padding:8px 14px;border-radius:999px;background:var(--oro);color:#fff;font-weight:700;box-shadow:0 8px 20px rgba(0,0,0,.25);transition:transform .5s cubic-bezier(.5,-.3,.4,1.2),opacity .5s}
+.completa-zona{display:grid;grid-template-columns:1fr 46px;gap:14px;align-items:stretch}
+.cita-juego{position:relative}
+.cita-juego .hueco.lleno{color:#fff;background:var(--ok);border-color:var(--ok);border-radius:8px;padding:0 8px;animation:pulso .45s var(--pop)}
+.cita-juego .hueco.corregido{color:#fff;background:var(--bad);border-color:var(--bad);border-radius:8px;padding:0 8px}
+.bambu{display:flex;flex-direction:column-reverse;gap:3px;justify-content:flex-start;padding:6px 0;border-radius:12px;background:linear-gradient(180deg,#F3EBDA,#E6F0E0);align-items:center}
+.bambu .nudo{position:relative;width:14px;flex:1;max-height:26px;border-radius:5px;background:rgba(47,122,76,.12);transform-origin:bottom;transition:background .3s}
+.bambu .nudo.crecido{background:linear-gradient(90deg,#3E8E5A,#6DBA7E 50%,#3E8E5A)}
+.bambu .nudo.brota{animation:brota .6s var(--pop)}
+@keyframes brota{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.bambu .hoja-b{position:absolute;top:2px;width:16px;height:7px;border-radius:0 100% 0 100%;background:#4FA368;opacity:0;transition:opacity .4s .3s,transform .4s .3s}
+.bambu .hoja-b.der{left:12px;transform:rotate(-25deg) scale(.3)} .bambu .hoja-b.izq{right:12px;transform:rotate(205deg) scale(.3)}
+.bambu .crecido .hoja-b.der{opacity:1;transform:rotate(-25deg)} .bambu .crecido .hoja-b.izq{opacity:1;transform:rotate(205deg)}
+
+/* Parejas: pétalos al acertar, sacudida al fallar */
+.mem.done{animation:pulso .5s var(--pop)}
+.mem.no{animation:temblor .4s}
+.petalo{position:absolute;left:50%;top:50%;width:12px;height:18px;margin:-9px 0 0 -6px;border-radius:50% 50% 50% 50%/70% 70% 30% 30%;background:var(--loto);pointer-events:none;z-index:3;animation:petalo .9s ease-out forwards}
+.petalo:nth-child(odd){background:#F2A7BD}
+@keyframes petalo{from{transform:translate(0,0) rotate(0) scale(.4);opacity:1}to{transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(1);opacity:0}}
+
+/* Línea del tiempo: el orden se revela uno a uno sobre una línea */
+.crono button.sel .ord{animation:pulso .35s var(--pop)}
+.crono.revelada{position:relative;padding-left:18px}
+.crono.revelada::before{content:"";position:absolute;left:4px;top:8px;bottom:8px;width:4px;border-radius:4px;background:linear-gradient(var(--oro),var(--loto));transform-origin:top;animation:linea 1.2s var(--ease) both}
+.crono.revelada li{position:relative;animation:rise .45s var(--ease) both;animation-delay:calc(var(--i) * 180ms)}
+.crono.revelada li::before{content:"";position:absolute;left:-19px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--oro);box-shadow:0 0 0 3px #fff}
+@keyframes linea{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+
+/* Concurso: tabla en forma de carrera */
+.carrera{display:flex;flex-direction:column;gap:10px}
+.carril{display:grid;grid-template-columns:34px minmax(90px,170px) 1fr 90px;align-items:center;gap:10px;border-radius:16px;padding:10px 14px;color:#fff}
+.carril .pos{font-family:var(--f-d);font-size:24px;font-weight:700}
+.carril .nom{font-weight:700;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.carril .pista{position:relative;height:34px;border-radius:999px;background:rgba(255,255,255,.18);margin-right:34px}
+.carril .corredor{position:absolute;top:50%;transform:translate(0,-50%);transition:left 1.2s cubic-bezier(.3,.9,.3,1)}
+.carril .ficha{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;color:var(--indigo);font-weight:800;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.carril .corredor.corre .ficha{animation:galopa .3s ease-in-out infinite alternate}
+@keyframes galopa{from{transform:translateY(-4px) rotate(-6deg)}to{transform:translateY(3px) rotate(6deg)}}
+.carril .pts-eq{font-size:26px;text-align:right}
+@media (max-width:720px){.carril{grid-template-columns:26px 1fr 70px;grid-template-areas:"p n v" "s s s"}.carril .pos{grid-area:p}.carril .nom{grid-area:n}.carril .pts-eq{grid-area:v;font-size:20px}.carril .pista{grid-area:s}}
+@media (prefers-reduced-motion:reduce){.vf-card.sale-v,.vf-card.sale-f,.petalo,.carril .corredor.corre .ficha{animation:none}}
+
+/* ¿Seguro? Preguntas capciosas */
+.capc-q{display:flex;gap:14px;align-items:center;margin:6px 0 12px}
+.capc-q .qtext{margin:0}
+.lupa{flex:none;font-size:40px;animation:busca 2.4s ease-in-out infinite;filter:drop-shadow(0 4px 8px rgba(0,0,0,.18))}
+.lupa.feliz{animation:pulso .6s var(--pop) 2}
+.lupa.triste{animation:temblor .5s}
+@keyframes busca{0%,100%{transform:translate(0,0) rotate(-8deg)}25%{transform:translate(6px,-4px) rotate(6deg)}50%{transform:translate(0,3px) rotate(-4deg)}75%{transform:translate(-6px,-3px) rotate(8deg)}}
+.apuesta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--oro-suave);border:1px dashed var(--oro);animation:rise .35s var(--pop)}
+.apuesta b{font-family:var(--f-d);font-size:22px;margin-right:6px}
+.apuesta.oculto{display:none}
+.opt{position:relative} .opt:has(.escudo),.opt:has(.cepo){padding-right:54px}
+.opt .escudo,.opt .cepo{position:absolute;right:12px;top:50%;font-size:30px;transform:translateY(-50%)}
+.opt .escudo{animation:escudo .6s var(--pop) both}
+.opt .cepo{animation:cepo .55s cubic-bezier(.5,0,.75,0) both}
+.opt.atrapada{animation:temblor .45s .45s}
+@keyframes escudo{from{transform:translateY(-50%) scale(0) rotate(-40deg)}to{transform:translateY(-50%) scale(1) rotate(0)}}
+@keyframes cepo{0%{transform:translateY(-260%) scale(1.3);opacity:0}70%{transform:translateY(-50%) scale(1.15);opacity:1}85%{transform:translateY(-62%) scale(.95)}100%{transform:translateY(-50%) scale(1)}}
+.trampa{margin:12px 0;padding:14px 16px;border-radius:14px;background:#FCEDE6;border-left:4px solid #B4492B;animation:rise .4s var(--ease) both}
+.trampa p{margin:6px 0 0}
+.capc-lista{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.capc-item{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff}
+.capc-item summary{cursor:pointer;list-style:none}
+.capc-item summary::after{content:"Ver respuesta y trampa ▾";display:block;margin-top:6px;font-size:13px;font-weight:700;color:var(--loto)}
+.capc-item[open] summary::after{content:"Ocultar ▴"}
+.capc-item ol{margin:6px 0 0;padding-left:22px}
+@media print{.capc-item summary::after{content:""}.capc-item{break-inside:avoid}}

@@ -155,6 +155,12 @@ def main():
         marcar(q, "cita", q["ref"])
         citas.append(q)
 
+    capc = []
+    for i, q in enumerate(banco.CAPCIOSAS, 1):
+        q = dict(q, ref=f"PF-K{i:02d}")
+        marcar(q, "capciosa", q["ref"])
+        capc.append(q)
+
     din = {}
     for t, d in banco.DIN_TEMAS.items():
         lects = []
@@ -166,7 +172,7 @@ def main():
 
     datos = dict(
         temas={k: dict(nombre=v[0], desc=v[1]) for k, v in banco.TEMAS.items()},
-        sel=sel, dev=dev, vf=vf, citas=citas, parejas=banco.PAREJAS, crono=banco.CRONO,
+        sel=sel, dev=dev, vf=vf, citas=citas, capciosas=capc, parejas=banco.PAREJAS, crono=banco.CRONO,
         din=din, rompehielos=banco.ROMPEHIELOS, actividades=banco.ACTIVIDADES, cierres=banco.CIERRES,
         desfase=DESFASE, total_paginas=len(paginas),
     )
@@ -187,10 +193,10 @@ def main():
             [dict(ref=q["ref"], q=q["q"], claves=q["claves"], c=q["c"], p=q["p"]) for q in dev],
             ensure_ascii=False, indent=1) + ";\n")
 
-    con = sum(1 for x in sel + dev + vf + citas if x.get("hl"))
+    con = sum(1 for x in sel + dev + vf + citas + capc if x.get("hl"))
     print(f"Selección {len(sel)} · Desarrollo {len(dev)} · V/F {len(vf)} · Citas {len(citas)} · "
-          f"Parejas {len(banco.PAREJAS)} · Cronología {len(banco.CRONO)}")
-    print(f"Citas resaltadas en el PDF: {con} de {len(sel + dev + vf + citas)}")
+          f"Capciosas {len(capc)} · Parejas {len(banco.PAREJAS)} · Cronología {len(banco.CRONO)}")
+    print(f"Citas resaltadas en el PDF: {con} de {len(sel + dev + vf + citas + capc)}")
     for a in avisos:
         print("  ⚠", a)
 
