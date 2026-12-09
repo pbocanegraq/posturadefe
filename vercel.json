@@ -1,0 +1,7 @@
+{
+  "functions": { "api/evaluar.js": { "maxDuration": 30 } },
+  "headers": [
+    { "source": "/paginas/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] },
+    { "source": "/img/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
+  ]
+}
