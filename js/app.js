@@ -1160,12 +1160,37 @@ function dinamicas() {
       capc.length ? el("div", "capc-lista", capc.map((q, i) => el("details", "capc-item",
         el("summary", null, el("b", null, `${i + 1}. ${q.q}`), el("ol", { type: "A" }, shuffle([q.a, ...q.d]).map(x => el("li", null, x)))),
         el("p", null, el("b", null, "Respuesta: "), q.a), el("p", "hint", "🪤 " + q.trampa), bloqueCita(q)))) : null,
-      ["duelo", "torre", "capciosas"].includes(act.clave) ? el("a", { class: "btn sm linea", href: { duelo: "#juegos-concurso", torre: "#juegos-torre", capciosas: "#juegos-capciosas" }[act.clave], style: "margin-top:10px" }, "Abrir el juego") : null));
+      ["duelo", "torre", "capciosas"].includes(act.clave) ? el("a", { class: "btn sm linea no-print", href: { duelo: "#juegos-concurso", torre: "#juegos-torre", capciosas: "#juegos-capciosas" }[act.clave], style: "margin-top:10px" }, "Abrir el juego") : null));
     txt.push(`5. Actividad «${act.nombre}» (${base.act}′): ${aPasos.join(" ")}`);
     capc.forEach((q, i) => txt.push(`   ${i + 1}) ${q.q} — Respuesta: ${q.a}. Trampa: ${q.trampa} (pág. ${q.p})`));
     pasos.push(paso(m(base.cierre), base.cierre, "🌅 Determinación y cierre", el("p", null, cierre), bloqueCita(citaFinal, "Cita para cerrar")));
     txt.push(`6. Cierre (${base.cierre}′): ${cierre} Cita: «${citaFinal.c}» (pág. ${citaFinal.p})`);
     txt.push("", "Generado con la app de estudio «Postura de Fe».");
+    // Anexo para el PDF: las páginas del folleto que usa esta dinámica, con los fragmentos resaltados.
+    const usadas = new Map();
+    const usar = (item, etiqueta) => rango(item.p).forEach(n => {
+      const u = usadas.get(n) || { usos: new Set(), hl: [] }; u.usos.add(etiqueta);
+      if (item.hl && item.hl[String(n)]) u.hl.push(...item.hl[String(n)]); usadas.set(n, u);
+    });
+    usar({ p: "30-31" }, "Apertura: invocar con una sola voz");
+    lect.forEach(l => usar(l, "Lectura: " + l.titulo));
+    capc.forEach((q, i) => usar(q, "Pregunta capciosa " + (i + 1)));
+    usar(citaFinal, "Cita para cerrar");
+    const paginasAnexo = [...usadas.keys()].sort((a, b) => a - b);
+    const anexo = el("section", "anexo", el("h2", null, "Páginas del folleto usadas en esta dinámica"),
+      el("p", "muted", "Folleto «Postura de Fe». Los fragmentos citados aparecen resaltados."),
+      paginasAnexo.map(n => { const u = usadas.get(n);
+        return el("figure", "anexo-pag", el("div", "hoja-print", el("img", { src: `paginas/p${String(pdfDe(n)).padStart(2, "0")}.webp`, alt: "Página " + n + " del folleto", loading: "eager" }),
+          ...u.hl.map(([x, y, w, h]) => el("div", { class: "hl-print", style: `left:${x - .4}%;top:${y - .3}%;width:${w + .8}%;height:${h + .6}%` }))),
+          el("figcaption", null, el("b", null, "Pág. " + n), " · " + [...u.usos].join(" · "))); }));
+    async function descargarPDF() {
+      toast("Preparando el PDF…");
+      await Promise.all([...anexo.querySelectorAll("img")].map(i => i.decode().catch(() => {})));
+      const antes = document.title; document.title = `Dinámica ${T} (${o.dur} min)`;
+      const cerrados = [...salida.querySelectorAll("details:not([open])")]; cerrados.forEach(d => d.open = true); // respuestas visibles en el PDF
+      try { print(); } catch { toast("Usa el menú del navegador: Imprimir → Guardar como PDF"); }
+      setTimeout(() => { document.title = antes; cerrados.forEach(d => d.open = false); }, 1500);
+    }
     const texto = txt.join("\n");
     return el("section", "card",
       el("div", "plan-head", el("div", null, el("p", "eyebrow", "Plan de reunión · " + o.dur + " minutos"), el("h2", null, T), el("p", "muted", `Grupo ${o.grupo} · ${{ general: "General", jovenes: "Jóvenes", nuevos: "Nuevos miembros e invitados", lideres: "Responsables" }[o.publico]} · ${virtual ? "Virtual" : "Presencial"}`)),
@@ -1175,7 +1200,9 @@ function dinamicas() {
         el("button", { class: "btn oro", onclick: () => { salida.replaceChildren(plan(t, o)); } }, "↻ Otra variante"),
         el("button", { class: "btn linea", onclick: async () => { try { await navigator.clipboard.writeText(texto); toast("Plan copiado"); } catch { toast("No se pudo copiar"); } } }, "Copiar texto"),
         el("a", { class: "btn linea", href: "https://wa.me/?text=" + encodeURIComponent(texto), target: "_blank", rel: "noopener" }, "Compartir por WhatsApp"),
-        ART ? null : el("button", { class: "btn linea", onclick: () => print() }, "Imprimir")));
+        el("button", { class: "btn linea", onclick: descargarPDF }, "📄 Descargar PDF")),
+      el("p", "hint no-print", `El PDF incluye el plan y ${paginasAnexo.length} páginas del folleto con los fragmentos resaltados. En la ventana de impresión elige «Guardar como PDF».`),
+      anexo);
   }
 }
 

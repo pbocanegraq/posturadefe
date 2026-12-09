@@ -561,3 +561,18 @@ body.modo-sala{background:var(--bg) linear-gradient(180deg,var(--noche) 0,var(--
 .sala-top li{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--line)}
 .sala-top li.yo{font-weight:800;color:var(--loto)}
 @media (min-width:560px){.sala-btns{grid-template-columns:1fr 1fr}}
+
+/* PDF de la dinámica: anexo con las páginas del folleto (solo al imprimir) */
+.anexo{display:none}
+.hoja-print{position:relative;display:inline-block}
+.hoja-print img{display:block;height:21.5cm;width:auto;border:1px solid #ddd}
+.hl-print{position:absolute;background:rgba(226,169,59,.38);border-radius:2px;mix-blend-mode:multiply;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media print{
+  .anexo{display:block;break-before:page}
+  .anexo>h2{margin:0 0 4px}
+  .anexo-pag{margin:0;text-align:center;break-inside:avoid;break-before:page}
+  .anexo-pag:first-of-type{break-before:auto}
+  .anexo-pag figcaption{margin-top:6px;font-size:12px;color:#444}
+  .paso,.plan-head{break-inside:avoid}
+  .cita .row,.cita .btn{display:none!important}
+}
