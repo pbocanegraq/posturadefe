@@ -504,3 +504,60 @@ textarea{width:100%;min-height:150px;resize:vertical}
 .capc-item[open] summary::after{content:"Ocultar ▴"}
 .capc-item ol{margin:6px 0 0;padding-left:22px}
 @media print{.capc-item summary::after{content:""}.capc-item{break-inside:avoid}}
+
+/* Concurso con PIN */
+.modos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:8px 0 12px}
+.modo{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;text-align:left;padding:14px 16px;border-radius:16px;border:2px solid var(--line);background:#fff;cursor:pointer;transition:border-color .15s,transform .15s var(--ease)}
+.modo .ico{grid-row:span 2;font-size:30px}
+.modo span:last-child{font-size:13.5px;color:var(--muted)}
+.modo[aria-pressed="true"]{border-color:var(--oro);background:var(--oro-suave)}
+.modo:hover{transform:translateY(-2px)}
+.sala-pin{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;border-radius:20px;background:linear-gradient(135deg,var(--noche),var(--indigo));color:#fff;margin:10px 0 16px}
+.sala-pin .muted{color:rgba(255,255,255,.75);display:block}
+.sala-pin .enlace{display:block;font-size:clamp(16px,2.4vw,22px);color:var(--oro-claro);word-break:break-all;margin:2px 0}
+.pin-grande{font-family:var(--f-d);font-weight:700;font-size:clamp(54px,9vw,96px);letter-spacing:.06em;line-height:1;color:#fff;text-shadow:0 4px 24px rgba(226,169,59,.5)}
+.burbujas{display:flex;flex-wrap:wrap;gap:8px;min-height:48px;margin:6px 0 16px}
+.burbuja{padding:8px 14px;border-radius:999px;color:#fff;font-weight:700;animation:pulso .5s var(--pop) both}
+.respondieron{font-size:20px;text-align:center}
+.respondieron b{display:inline-block;font-family:var(--f-d);font-size:34px}
+.cuenta-big{font-family:var(--f-d);font-size:120px;text-align:center;color:var(--oro);animation:pop .5s var(--pop)}
+.dist{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:end;height:185px;margin-bottom:12px}
+.dist .col{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.dist .barra{width:100%;border-radius:10px 10px 0 0;height:var(--h);animation:crecer .7s var(--ease) both;transform-origin:bottom}
+@keyframes crecer{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.late{animation:latido 1.6s ease-in-out infinite}
+.respondieron b.late{animation:pulso .4s var(--pop)}
+.unirse-cta{display:flex;align-items:center;gap:14px;padding:16px 20px;margin-bottom:18px;border-radius:18px;background:linear-gradient(135deg,var(--noche),var(--indigo));color:#fff;text-decoration:none;box-shadow:var(--sh)}
+.unirse-cta .ico{font-size:30px} .unirse-cta b{color:var(--oro-claro)} .unirse-cta .flecha{margin-left:auto;font-size:22px;transition:transform .2s}
+.unirse-cta:hover .flecha{transform:translateX(4px)}
+
+/* Celular del participante */
+body.modo-sala{background:var(--bg) linear-gradient(180deg,var(--noche) 0,var(--indigo) 340px,var(--bg) 340px) no-repeat}
+.sala-jug{padding-top:18px;padding-bottom:110px}
+.sala-jug .card{text-align:center}
+.unirse-form{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.unirse-form input{font-size:18px;padding:14px;text-align:center;border-radius:14px}
+.unirse-form .pin-in{font-family:var(--f-d);font-size:34px;letter-spacing:.2em}
+.unirse-form .aviso{color:var(--bad)}
+.loto-sala{width:76px;height:76px;margin:0 auto;color:var(--oro)}
+.loto-sala svg{width:100%;height:100%}
+.sala-cab{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:10px;text-align:left}
+.sala-q{font-size:clamp(19px,5vw,24px);margin:10px 0 14px}
+.sala-btns{display:grid;grid-template-columns:1fr;gap:10px}
+.sala-btn{display:flex;align-items:center;gap:12px;text-align:left;padding:16px;border-radius:16px;border:0;background:var(--c);color:#fff;font-size:16.5px;font-weight:600;min-height:64px;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.18);transition:transform .1s}
+.sala-btn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.sala-btn .sim{font-size:28px;flex:none;width:36px;text-align:center}
+.sala-btn:disabled{opacity:.35} .sala-btn.elegido{opacity:1;outline:4px solid var(--oro-claro);animation:pulso .4s var(--pop)}
+.sala-sim{width:130px;height:130px;margin:16px auto;border-radius:50%;display:grid;place-items:center;font-size:64px;color:#fff;background:var(--c)}
+.sala-res{padding:18px;border-radius:20px;margin-bottom:14px}
+.sala-res.bien{background:var(--ok-soft);animation:pulso .5s var(--pop)} .sala-res.mal{background:var(--bad-soft);animation:temblor .45s}
+.sala-res .ico{display:inline-grid;place-items:center;width:72px;height:72px;border-radius:50%;font-size:40px;color:#fff;background:var(--ok)}
+.sala-res.mal .ico{background:var(--bad)}
+.sala-res .gana{font-family:var(--f-d);font-size:44px;font-weight:700;color:var(--ok);margin:4px 0}
+.sala-puesto{display:flex;flex-direction:column;align-items:center;gap:2px}
+.sala-puesto b{font-family:var(--f-d);font-size:52px;line-height:1}
+.sala-puesto .medalla{font-size:64px;animation:pulso .6s var(--pop)}
+.sala-top{text-align:left;max-width:360px;margin:16px auto;padding-left:22px}
+.sala-top li{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--line)}
+.sala-top li.yo{font-weight:800;color:var(--loto)}
+@media (min-width:560px){.sala-btns{grid-template-columns:1fr 1fr}}

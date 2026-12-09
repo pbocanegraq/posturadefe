@@ -30,6 +30,17 @@ Igual que en el simulador de Grado 3, las preguntas de desarrollo pueden evaluar
 
 Para activarla: en Vercel, **Settings → Environment Variables**, agrega `DEEPSEEK_API_KEY` con tu llave y pulsa **Redeploy**. Opcionales: `LIMITE_POR_HORA` (por defecto 20) y `DEEPSEEK_MODEL` (por defecto `deepseek-chat`). La llave solo se escribe en Vercel, nunca en el código.
 
+### Concurso con PIN desde los celulares
+
+En «Juegos → Concurso en vivo» se puede elegir **Cada quien con su celular**. La pantalla proyectada muestra un PIN de 6 números; cada participante abre la app en su teléfono, toca **¿Te dieron un PIN?** (o entra directo a `tu-sitio/#unirse`), escribe el PIN y su nombre, y responde desde allí. La pantalla muestra cuántos respondieron, la distribución de respuestas, la cita del folleto, la carrera de posiciones y el podio; cada celular muestra si acertó, sus puntos, su racha y su puesto.
+
+Este modo guarda las salas en una base de datos pequeña (Upstash for Redis, con plan gratuito). Para activarlo, una sola vez:
+
+1. En Vercel, abre el proyecto → **Storage** → **Create Database** (o **Marketplace**) → **Upstash for Redis** → plan gratuito → conéctala al proyecto.
+2. Vercel agrega solo las variables `KV_REST_API_URL` y `KV_REST_API_TOKEN`. Pulsa **Redeploy**.
+
+Sin esa base de datos, el resto de la app funciona igual y el modo «Una pantalla, por equipos» sigue disponible. Las salas se borran solas a las 4 horas. Los celulares consultan la sala cada 1 a 1,5 segundos, así que un concurso de 20 minutos con 30 personas usa unas 30 000 operaciones de la base de datos.
+
 ## Cambiar o agregar preguntas
 
 1. Edita `herramientas/banco.py`. Cada pregunta lleva su tema (`t`), la página impresa (`p`) y la cita textual del folleto (`c`), copiada tal cual.
@@ -55,5 +66,6 @@ paginas/              las 65 páginas del PDF en imagen
 img/                  ilustraciones
 folleto/              el PDF original
 api/evaluar.js        evaluación opcional con DeepSeek
+api/sala.js           salas del concurso con PIN (Upstash Redis)
 herramientas/         banco editable y script de construcción
 ```

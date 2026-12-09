@@ -152,7 +152,7 @@ function registrar(t, ok) { const s = ls.get("temas", {}); const x = s[t] || { o
 function mejor(juego, v) { const m = ls.get("mejores", {}); if (v != null && (m[juego] == null || v > m[juego])) { m[juego] = v; ls.set("mejores", m); return true; } return false; }
 
 // ───────────────────────────────────────── navegación
-const RUTAS = { "": inicio, simulacro, juegos, dinamicas, folleto };
+const RUTAS = { "": inicio, simulacro, juegos, dinamicas, folleto, unirse };
 let limpiar = [];
 function onCleanup(f) { limpiar.push(f); }
 function router() {
@@ -466,6 +466,7 @@ function juegos(sub) {
     const fs = j.id === "concurso" && card.requestFullscreen ? el("button", { class: "btn linea sm", type: "button", style: "margin-bottom:10px;background:#fff", onclick: () => document.fullscreenElement ? document.exitFullscreen() : card.requestFullscreen() }, "⛶ Pantalla completa") : null;
     wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#juegos", style: "margin-bottom:10px;background:#fff" }, "← Todos los juegos"), botonSonido(), fs), card); j.f(card); return; }
   const m = ls.get("mejores", {});
+  if (!ART) wrap.append(el("a", { class: "unirse-cta", href: "#unirse" }, el("span", "ico", "📱"), el("span", null, el("b", null, "¿Te dieron un PIN?"), " Únete al concurso de la reunión desde tu celular"), el("span", "flecha", "→")));
   wrap.append(el("div", "games", JUEGOS.map(x => el("a", { class: "gcard " + x.cls, href: "#juegos-" + x.id, style: "text-decoration:none" },
     el("span", "ico", x.ico), m[x.id] != null ? el("span", "best", "Tu récord: " + m[x.id]) : null, el("h3", null, x.t), el("p", null, x.d)))));
 }
@@ -776,17 +777,121 @@ function concurso(card) {
   const nSel = el("select", null, [5, 10, 15, 20].map(n => el("option", { value: n, selected: n == prev.n }, n + " preguntas")));
   const segSel = el("select", null, [10, 20, 30, 45].map(n => el("option", { value: n, selected: n == prev.seg }, n + " segundos")));
   AUD.musica(); onCleanup(() => AUD.parar());
-  card.replaceChildren(el("p", "eyebrow", "Sala de espera"), el("h2", null, "Concurso en vivo"),
-    el("p", "muted", "Proyecta esta pantalla. Cada equipo dice su respuesta en voz alta (o levanta el símbolo) y quien facilita la marca tocando el símbolo en la fila del equipo. Cuanto antes se marque una respuesta correcta, más puntos; las rachas suman un bono."),
-    el("div", "field", el("b", null, "Equipos o jugadores (2 a 6)"), el("div", "equipos", ins)),
+  let modo = prev.modo || "pantalla";
+  const campoEq = el("div", "field", el("b", null, "Equipos o jugadores (2 a 6)"), el("div", "equipos", ins));
+  const explica = el("p", "muted");
+  const bEmp = el("button", { class: "btn oro" });
+  const modos = el("div", "modos", [["pantalla", "📺", "Una pantalla, por equipos", "Quien facilita marca la respuesta de cada equipo."], ["pin", "📱", "Cada quien con su celular", "Los participantes entran con un PIN y responden desde su teléfono."]]
+    .map(([v, ico, t, d]) => el("button", { type: "button", class: "modo", "data-v": v, onclick: () => { modo = v; pintarModo(); } }, el("span", "ico", ico), el("b", null, t), el("span", null, d))));
+  function pintarModo() {
+    modos.querySelectorAll(".modo").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === modo));
+    campoEq.hidden = modo === "pin";
+    explica.textContent = modo === "pin"
+      ? "Proyecta esta pantalla. Cada participante abre la app en su celular, toca «Unirse con PIN» y responde allí. Cuanto antes responda bien, más puntos; las rachas suman un bono."
+      : "Proyecta esta pantalla. Cada equipo dice su respuesta en voz alta (o levanta el símbolo) y quien facilita la marca tocando el símbolo en la fila del equipo. Cuanto antes se marque una respuesta correcta, más puntos; las rachas suman un bono.";
+    bEmp.textContent = modo === "pin" ? "Crear sala con PIN" : "¡Comenzar concurso!";
+  }
+  card.replaceChildren(el("p", "eyebrow", "Sala de espera"), el("h2", null, "Concurso en vivo"), modos, explica, campoEq,
     el("div", "field", el("b", null, "Tema: "), temaLbl, selectorTema(t => { tema = t; temaLbl.textContent = t ? temaNombre(t) : "Todos los temas"; })),
     el("div", "row", nSel, segSel),
-    el("div", "row", el("button", { class: "btn oro", onclick: () => {
-      const eq = ins.map(i => i.value.trim()).filter(Boolean);
-      if (eq.length < 2) { toast("Escribe al menos dos equipos"); return; }
-      ls.set("concurso", { equipos: eq, n: Number(nSel.value), seg: Number(segSel.value) });
-      jugar(eq, tema, Number(nSel.value), Number(segSel.value));
-    } }, "¡Comenzar concurso!"), botonSonido()));
+    el("div", "row", bEmp, botonSonido()));
+  pintarModo();
+  bEmp.addEventListener("click", () => {
+    const eq = ins.map(i => i.value.trim()).filter(Boolean);
+    if (modo === "pin") { ls.set("concurso", { ...prev, modo, n: Number(nSel.value), seg: Number(segSel.value) }); salaPin(tema, Number(nSel.value), Number(segSel.value)); return; }
+    if (eq.length < 2) { toast("Escribe al menos dos equipos"); return; }
+    ls.set("concurso", { equipos: eq, modo, n: Number(nSel.value), seg: Number(segSel.value) });
+    jugar(eq, tema, Number(nSel.value), Number(segSel.value));
+  });
+
+  // ── Modo con PIN: la pantalla proyectada dirige; cada participante responde en su celular (#unirse).
+  async function salaPin(tema, N, SEG) {
+    AUD.parar();
+    if (ART) { card.replaceChildren(el("h2", null, "Modo con PIN"), el("p", null, "Este modo funciona en la versión publicada en Vercel, porque necesita el servicio de salas. En esta vista previa puedes usar el modo «Una pantalla, por equipos»."), el("button", { class: "btn oro", onclick: () => concurso(card) }, "Volver")); return; }
+    card.replaceChildren(el("p", "muted", "Creando la sala…"));
+    let sala;
+    try { sala = await apiSala({ accion: "crear", total: N, seg: SEG }); }
+    catch (e) {
+      card.replaceChildren(el("h2", null, "No se pudo crear la sala"),
+        el("p", null, e.codigo === "sin_servicio" ? "Falta conectar la base de datos de salas en Vercel (Upstash for Redis). El README explica cómo hacerlo en dos minutos." : "Revisa la conexión a internet e inténtalo de nuevo."),
+        el("button", { class: "btn oro", onclick: () => concurso(card) }, "Volver"));
+      return;
+    }
+    const { pin, token } = sala; const host = b => apiSala({ ...b, pin, token });
+    const qs = shuffle(B.sel.filter(q => q.a.length === 1 && q.d.length >= 3 && (!tema || q.t == tema))).slice(0, N);
+    const jug = new Map(); // id -> {n, pts, racha, i, prev, pos}
+    let poll = null; const parar = () => { clearInterval(poll); poll = null; }; onCleanup(parar);
+    card.classList.add("proyector");
+    // Sala de espera
+    const lista = el("div", "burbujas"); const cuenta = el("b", null, "0");
+    const bIni = el("button", { class: "btn oro", disabled: true, onclick: () => { parar(); AUD.parar(); ronda(0); } }, "Empezar");
+    const enlace = location.origin + location.pathname + "#unirse";
+    card.replaceChildren(el("p", "eyebrow", "Sala abierta"), el("h2", null, "Únete desde tu celular"),
+      el("div", "sala-pin", el("div", null, el("span", "muted", "Entra en"), el("b", { class: "enlace" }, enlace.replace(/^https?:\/\//, "")), el("span", "muted", "y escribe el PIN:")),
+        el("div", "pin-grande", pin.slice(0, 3) + " " + pin.slice(3))),
+      el("p", null, cuenta, " participantes conectados"), lista, el("div", "row", bIni, botonSonido()));
+    AUD.musica();
+    const panel = async () => {
+      try {
+        const r = await host({ accion: "panel" });
+        r.jugadores.forEach(j => { if (!jug.has(j.id)) { jug.set(j.id, { n: j.n, pts: 0, racha: 0, i: jug.size }); lista.append(el("span", "burbuja eq" + ((jug.size - 1) % 4 + 1), j.n)); AUD.tic(); } });
+        cuenta.textContent = jug.size; bIni.disabled = jug.size === 0; bIni.textContent = jug.size ? `Empezar con ${jug.size} participante${jug.size > 1 ? "s" : ""}` : "Esperando participantes…";
+        return r;
+      } catch { return null; }
+    };
+    panel(); poll = setInterval(panel, 1500);
+
+    async function ronda(k) {
+      const q = qs[k];
+      const opciones = shuffle([{ t: q.a[0], ok: true }, ...shuffle(q.d).slice(0, 3).map(t => ({ t, ok: false }))]);
+      const big = el("div", "cuenta-big", "3");
+      card.replaceChildren(el("p", { class: "eyebrow", style: "text-align:center" }, `Pregunta ${k + 1} de ${qs.length}`), big);
+      for (const n of [2, 1]) { await new Promise(r => setTimeout(r, 700)); AUD.tic(); big.textContent = n; big.style.animation = "none"; big.offsetWidth; big.style.animation = ""; }
+      await new Promise(r => setTimeout(r, 700));
+      try { await host({ accion: "pregunta", k, correcta: opciones.findIndex(o => o.ok), q: { q: q.q, opciones: opciones.map(o => o.t), t: String(q.t), p: String(q.p) } }); }
+      catch { toast("Problema de conexión; reintentando…"); setTimeout(() => ronda(k), 1500); return; }
+      const t0 = Date.now(); let cerrada = false;
+      const tb = el("i", { style: "width:100%" }); const reloj = el("span", "big", String(SEG)); const resp = el("b", null, "0");
+      card.replaceChildren(el("div", "timebar", tb), el("div", "hud", el("span", { class: "tag", "data-t": q.t }, temaNombre(q.t)), el("span", "muted", `${k + 1}/${qs.length}`), reloj),
+        el("p", "qtext", q.q),
+        el("div", "opts sala-opts", opciones.map((o, j) => el("div", { class: "opt", style: `border-color:${SIMB[j].c}` }, el("span", { class: "box", style: `background:${SIMB[j].c};border-color:${SIMB[j].c};color:#fff` }, SIMB[j].s), el("span", null, o.t)))),
+        el("p", "respondieron", resp, ` de ${jug.size} respondieron`),
+        el("button", { class: "btn linea sm", onclick: () => cerrar() }, "Cerrar respuestas"));
+      AUD.musica();
+      const tick = setInterval(() => { const r = SEG - (Date.now() - t0) / 1000; tb.style.width = Math.max(0, 100 * r / SEG) + "%"; reloj.textContent = Math.max(0, Math.ceil(r)); if (r <= 5 && r > 0) AUD.tic(); if (r <= -0.8) cerrar(); }, 250);
+      onCleanup(() => clearInterval(tick));
+      poll = setInterval(async () => { const r = await panel(); if (r) { if (resp.textContent !== String(r.respuestas)) { resp.textContent = r.respuestas; resp.classList.remove("late"); resp.offsetWidth; resp.classList.add("late"); } if (r.respuestas >= jug.size && jug.size) cerrar(); } }, 1000);
+      async function cerrar() {
+        if (cerrada) return; cerrada = true; clearInterval(tick); parar(); AUD.parar();
+        let est; try { est = await host({ accion: "cerrar" }); } catch { cerrada = false; toast("Problema de conexión; reintentando…"); setTimeout(cerrar, 1200); return; }
+        Object.entries(est.gan || {}).forEach(([id, g]) => { const j = jug.get(id); if (j) { j.pts = g.pts; j.racha = g.racha; } });
+        const max = Math.max(1, ...est.dist); const aciertos = Object.values(est.gan || {}).filter(g => g.ok).length;
+        aciertos ? AUD.ok() : AUD.mal(); registrar(q.t, aciertos > 0);
+        card.replaceChildren(el("p", "qtext", q.q),
+          el("div", "dist", opciones.map((o, j) => el("div", "col", el("b", null, String(est.dist[j])),
+            el("div", { class: "barra", style: `background:${SIMB[j].c};opacity:${o.ok ? 1 : .35};--h:${8 + 100 * est.dist[j] / max}px` }),
+            el("span", { style: "font-size:24px" }, SIMB[j].s + (o.ok ? " ✓" : ""))))),
+          el("div", "verdict ok", el("span", "ico", SIMB[est.correcta].s), opciones[est.correcta].t),
+          el("p", null, `${aciertos} de ${est.jugadores} acertaron.`),
+          bloqueCita(q),
+          el("button", { class: "btn oro", onclick: () => posiciones(k) }, "Ver posiciones →"));
+      }
+    }
+    async function posiciones(k) {
+      const ultima = k + 1 >= qs.length;
+      if (ultima) {
+        let est; try { est = await host({ accion: "fin" }); } catch { est = null; }
+        const orden = est ? est.tabla.map(t => ({ ...jug.get(t.id), n: t.n, pts: t.pts })) : [...jug.values()].sort((a, b) => b.pts - a.pts);
+        card.replaceChildren(el("h2", null, "¡Resultado final!"), podio(orden),
+          el("div", "row", el("button", { class: "btn oro", onclick: () => { card.classList.remove("proyector"); concurso(card); } }, "Nuevo concurso")));
+        confeti(160); AUD.fanfarria(); return;
+      }
+      const orden = [...jug.values()].sort((a, b) => b.pts - a.pts).slice(0, 8);
+      card.replaceChildren(el("h2", null, "Tabla de posiciones"), carrera(orden),
+        jug.size > 8 ? el("p", "muted", `Mostrando los 8 primeros de ${jug.size}.`) : "",
+        el("div", "row", el("button", { class: "btn oro", onclick: () => ronda(k + 1) }, "Siguiente pregunta →")));
+    }
+  }
 
   function jugar(nombres, tema, N, SEG) {
     AUD.parar();
@@ -883,6 +988,112 @@ function concurso(card) {
           el("div", { style: "font-size:34px" }, ["🥇", "🥈", "🥉"][p]), el("b", { style: "display:block;font-size:18px" }, e.n), el("span", "muted", e.pts.toLocaleString("es") + " pts"),
           el("div", { class: "eq eq" + ((e.i % 4) + 1), style: `height:${alt[p]}px;width:110px;margin-top:8px;display:grid;place-items:center;border-radius:14px 14px 0 0` }, el("b", null, String(p + 1))));
       }));
+  }
+}
+
+// ───────────────────────────────────────── UNIRSE CON PIN (celular del participante)
+async function apiSala(cuerpo) {
+  let r, j;
+  try { r = await fetch("api/sala", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) }); j = await r.json(); }
+  catch { throw Object.assign(new Error("red"), { codigo: "red" }); }
+  if (!r.ok) throw Object.assign(new Error(j.error || "error"), { codigo: j.error, status: r.status });
+  return j;
+}
+function unirse(sub) {
+  document.body.classList.add("modo-sala"); onCleanup(() => document.body.classList.remove("modo-sala"));
+  const wrap = el("div", "wrap narrow sala-jug"); app.append(wrap);
+  const card = el("section", "card"); wrap.append(card);
+  if (ART) { card.append(el("h2", null, "Unirse con PIN"), el("p", null, "El modo con PIN funciona en la versión publicada en Vercel.")); return; }
+  const guardado = ls.get("sala_jug", null);
+  if (guardado && (!sub || sub === guardado.pin)) return jugarSala(guardado);
+  formulario();
+
+  function formulario(msg) {
+    const pinIn = el("input", { type: "text", inputmode: "numeric", autocomplete: "off", maxlength: 7, placeholder: "PIN de la sala", value: sub || "", class: "pin-in", "aria-label": "PIN de la sala" });
+    const nomIn = el("input", { type: "text", maxlength: 24, placeholder: "Tu nombre", value: ls.get("nombre", ""), "aria-label": "Tu nombre" });
+    const bOk = el("button", { class: "btn oro", type: "submit" }, "¡Entrar!");
+    const f = el("form", "unirse-form", el("div", { class: "loto-sala", html: ICO.loto }), el("h2", null, "Unirse al concurso"),
+      msg ? el("p", "aviso", msg) : null, pinIn, nomIn, bOk, el("p", "hint", "El PIN aparece en la pantalla de la reunión."));
+    f.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      const pin = pinIn.value.replace(/\D/g, ""), nombre = nomIn.value.trim();
+      if (pin.length !== 6) { toast("El PIN tiene 6 números"); pinIn.focus(); return; }
+      if (!nombre) { toast("Escribe tu nombre"); nomIn.focus(); return; }
+      bOk.disabled = true; bOk.textContent = "Entrando…";
+      try {
+        const r = await apiSala({ accion: "unirse", pin, nombre });
+        ls.set("nombre", nombre); const s = { pin, id: r.id, n: r.nombre }; ls.set("sala_jug", s); jugarSala(s);
+      } catch (e) {
+        bOk.disabled = false; bOk.textContent = "¡Entrar!";
+        toast({ sala: "No hay ninguna sala con ese PIN", terminada: "Ese concurso ya terminó", llena: "La sala está llena", sin_servicio: "El modo con PIN aún no está activado", red: "Sin conexión. Inténtalo de nuevo" }[e.codigo] || "No se pudo entrar");
+      }
+    });
+    card.replaceChildren(f);
+  }
+
+  function jugarSala(s) {
+    let vista = "", desfase = 0, respondida = -1, eleg = -1, timer = null, vivo = true, fallos = 0;
+    onCleanup(() => { vivo = false; clearTimeout(timer); });
+    const salir = () => { ls.set("sala_jug", null); vivo = false; clearTimeout(timer); formulario(); };
+    const cab = () => el("div", "sala-cab", el("span", null, "👤 ", el("b", null, s.n)), el("span", "muted", "PIN " + s.pin));
+    async function ciclo() {
+      if (!vivo) return;
+      try {
+        const r = await fetch("api/sala?pin=" + s.pin, { cache: "no-store" }); const d = await r.json();
+        fallos = 0; desfase = d.ahora - Date.now(); pintar(d.e);
+      } catch { if (++fallos === 3) toast("Reconectando…"); }
+      if (vivo) timer = setTimeout(ciclo, vista.startsWith("pregunta") ? 900 : 1500);
+    }
+    function pintar(e) {
+      if (!e) { if (vista !== "nada") { vista = "nada"; ls.set("sala_jug", null); card.replaceChildren(cab(), el("h2", null, "La sala ya no existe"), el("p", null, "El concurso terminó o el PIN cambió."), el("button", { class: "btn oro", onclick: salir }, "Entrar a otra sala")); vivo = false; } return; }
+      const clave = e.fase + ":" + (e.k ?? "");
+      if (e.fase === "pregunta" && respondida === e.k) { if (vista !== clave + ":env") { vista = clave + ":env"; enviada(e); } return; }
+      if (clave === vista) return; vista = clave;
+      if (e.fase === "lobby") card.replaceChildren(cab(), el("div", { class: "loto-sala late", html: ICO.loto }), el("h2", null, "¡Estás dentro!"), el("p", null, "Mira la pantalla de la reunión. El concurso empezará pronto."), el("button", { class: "btn linea sm", onclick: salir }, "Salir"));
+      else if (e.fase === "pregunta") pregunta(e);
+      else if (e.fase === "resultado") resultado(e);
+      else if (e.fase === "fin") final(e);
+    }
+    function pregunta(e) {
+      eleg = -1;
+      const tb = el("i", { style: "width:100%" });
+      const botones = e.q.opciones.map((t, j) => el("button", { class: "sala-btn", type: "button", style: `--c:${SIMB[j].c}`, onclick: () => responder(e, j) }, el("span", "sim", SIMB[j].s), el("span", null, t)));
+      card.replaceChildren(cab(), el("div", "timebar", tb), el("p", "eyebrow", `Pregunta ${e.k + 1} de ${e.total}`), el("p", "qtext sala-q", e.q.q), el("div", "sala-btns", botones));
+      const fin = e.inicio + e.seg * 1000;
+      const anima = () => { if (!tb.isConnected) return; const r = (fin - (Date.now() + desfase)) / (e.seg * 1000); tb.style.width = Math.max(0, 100 * r) + "%"; if (r > 0) requestAnimationFrame(anima); };
+      anima();
+    }
+    async function responder(e, j) {
+      if (respondida === e.k) return; respondida = e.k; eleg = j; AUD.tic();
+      card.querySelectorAll(".sala-btn").forEach((b, i) => { b.disabled = true; if (i === j) b.classList.add("elegido"); });
+      try { await apiSala({ accion: "responder", pin: s.pin, id: s.id, k: e.k, o: j }); vista = ""; }
+      catch (err) { respondida = -1; toast(err.codigo === "tarde" ? "Se acabó el tiempo" : "No se pudo enviar; toca otra vez"); if (err.codigo !== "tarde") card.querySelectorAll(".sala-btn").forEach(b => { b.disabled = false; b.classList.remove("elegido"); }); }
+    }
+    function enviada(e) {
+      card.replaceChildren(cab(), el("div", { class: "sala-sim late", style: `--c:${SIMB[eleg]?.c || "#2A3380"}` }, SIMB[eleg]?.s || "✓"),
+        el("h2", null, "¡Respuesta enviada!"), el("p", "muted", "Espera a que se cierre la pregunta…"));
+    }
+    function resultado(e) {
+      const g = e.gan && e.gan[s.id];
+      if (!g) { card.replaceChildren(cab(), el("h2", null, "Entraste a mitad de pregunta"), el("p", null, "Prepárate para la siguiente.")); return; }
+      if (g.ok) { AUD.ok(); confeti(40); } else AUD.mal();
+      card.replaceChildren(cab(),
+        el("div", "sala-res " + (g.ok ? "bien" : "mal"), el("span", "ico", g.ok ? "✓" : "✗"), el("h2", null, g.ok ? "¡Correcto!" : g.respondio ? "Esta vez no" : "No respondiste a tiempo"),
+          g.ok ? el("p", "gana", "+" + g.gana.toLocaleString("es")) : el("p", null, "La respuesta era: ", el("b", null, SIMB[e.correcta].s + " " + e.q.opciones[e.correcta])),
+          g.racha > 1 ? el("p", "combo pop", "🔥 Racha de " + g.racha) : null),
+        el("div", "sala-puesto", el("b", null, g.puesto + "º"), el("span", null, `de ${e.jugadores} · ${g.pts.toLocaleString("es")} pts`)));
+    }
+    function final(e) {
+      const g = e.gan && e.gan[s.id]; vivo = false; ls.set("sala_jug", null);
+      if (g && g.puesto <= 3) { confeti(140); AUD.fanfarria(); }
+      card.replaceChildren(cab(), el("h2", null, "¡Fin del concurso!"),
+        g ? el("div", "sala-puesto final", el("span", "medalla", ["🥇", "🥈", "🥉"][g.puesto - 1] || "🪷"), el("b", null, g.puesto + "º"), el("span", null, `de ${e.jugadores} · ${g.pts.toLocaleString("es")} pts`)) : "",
+        el("ol", "sala-top", e.tabla.slice(0, 5).map(t => el("li", t.id === s.id ? "yo" : null, el("span", null, t.n), el("b", null, t.pts.toLocaleString("es"))))),
+        el("p", "muted", "Gracias por participar. Repasa las respuestas en el folleto."),
+        el("div", "row", el("a", { class: "btn oro", href: "#juegos" }, "Ver los juegos"), el("button", { class: "btn linea", onclick: salir }, "Otra sala")));
+    }
+    card.replaceChildren(cab(), el("p", "muted", "Conectando…"));
+    ciclo();
   }
 }
 
