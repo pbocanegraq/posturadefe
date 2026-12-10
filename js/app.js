@@ -874,22 +874,17 @@ function concurso(card) {
           el("div", "verdict ok", el("span", "ico", SIMB[est.correcta].s), opciones[est.correcta].t),
           el("p", null, `${aciertos} de ${est.jugadores} acertaron.`),
           bloqueCita(q),
-          el("button", { class: "btn oro", onclick: () => posiciones(k) }, "Ver posiciones →"));
+          el("button", { class: "btn oro", onclick: () => k + 1 >= qs.length ? final() : ronda(k + 1) }, k + 1 >= qs.length ? "Ver resultado final →" : "Siguiente pregunta →"));
       }
     }
-    async function posiciones(k) {
-      const ultima = k + 1 >= qs.length;
-      if (ultima) {
-        let est; try { est = await host({ accion: "fin" }); } catch { est = null; }
-        const orden = est ? est.tabla.map(t => ({ ...jug.get(t.id), n: t.n, pts: t.pts })) : [...jug.values()].sort((a, b) => b.pts - a.pts);
-        card.replaceChildren(el("h2", null, "¡Resultado final!"), podio(orden),
-          el("div", "row", el("button", { class: "btn oro", onclick: () => { card.classList.remove("proyector"); concurso(card); } }, "Nuevo concurso")));
-        confeti(160); AUD.fanfarria(); return;
-      }
-      const orden = [...jug.values()].sort((a, b) => b.pts - a.pts).slice(0, 8);
-      card.replaceChildren(el("h2", null, "Tabla de posiciones"), carrera(orden),
+    // Las posiciones solo se muestran al final del concurso.
+    async function final() {
+      let est; try { est = await host({ accion: "fin" }); } catch { est = null; }
+      const orden = est ? est.tabla.map(t => ({ ...jug.get(t.id), n: t.n, pts: t.pts })) : [...jug.values()].sort((a, b) => b.pts - a.pts).slice(0, 8);
+      card.replaceChildren(el("h2", null, "¡Resultado final!"), podio(orden), el("h3", null, "Posiciones"), carrera(orden),
         jug.size > 8 ? el("p", "muted", `Mostrando los 8 primeros de ${jug.size}.`) : "",
-        el("div", "row", el("button", { class: "btn oro", onclick: () => ronda(k + 1) }, "Siguiente pregunta →")));
+        el("div", "row", el("button", { class: "btn oro", onclick: () => { card.classList.remove("proyector"); concurso(card); } }, "Nuevo concurso")));
+      confeti(160); AUD.fanfarria();
     }
   }
 
@@ -944,17 +939,16 @@ function concurso(card) {
           el("div", "verdict ok", el("span", "ico", SIMB[correcta].s), opciones[correcta].t),
           ganados.length ? el("p", null, ganados.map(([e, p]) => `${e.n} +${p}${e.racha > 1 ? " 🔥" + e.racha : ""}`).join(" · ")) : el("p", "muted", "Nadie acertó esta vez."),
           bloqueCita(q),
-          el("button", { class: "btn oro", onclick: tabla }, "Ver posiciones →"));
+          k + 1 >= qs.length ? el("button", { class: "btn oro", onclick: tabla }, "Ver resultado final →")
+            : el("button", { class: "btn oro", onclick: () => { k++; pregunta(); } }, "Siguiente pregunta →"));
       }
     }
+    // Las posiciones solo se muestran al final del concurso.
     function tabla() {
       const orden = eqs.slice().sort((a, b) => b.pts - a.pts);
-      const ultima = k + 1 >= qs.length;
-      card.replaceChildren(el("h2", null, ultima ? "¡Resultado final!" : "Tabla de posiciones"),
-        ultima ? podio(orden) : carrera(orden),
-        el("div", "row", ultima ? el("button", { class: "btn oro", onclick: () => { card.classList.remove("proyector"); concurso(card); } }, "Nuevo concurso")
-          : el("button", { class: "btn oro", onclick: () => { k++; pregunta(); } }, "Siguiente pregunta →")));
-      if (ultima) { confeti(160); AUD.fanfarria(); }
+      card.replaceChildren(el("h2", null, "¡Resultado final!"), podio(orden), el("h3", null, "Posiciones"), carrera(orden),
+        el("div", "row", el("button", { class: "btn oro", onclick: () => { card.classList.remove("proyector"); concurso(card); } }, "Nuevo concurso")));
+      confeti(160); AUD.fanfarria();
     }
     pregunta();
   }
@@ -1081,7 +1075,7 @@ function unirse(sub) {
         el("div", "sala-res " + (g.ok ? "bien" : "mal"), el("span", "ico", g.ok ? "✓" : "✗"), el("h2", null, g.ok ? "¡Correcto!" : g.respondio ? "Esta vez no" : "No respondiste a tiempo"),
           g.ok ? el("p", "gana", "+" + g.gana.toLocaleString("es")) : el("p", null, "La respuesta era: ", el("b", null, SIMB[e.correcta].s + " " + e.q.opciones[e.correcta])),
           g.racha > 1 ? el("p", "combo pop", "🔥 Racha de " + g.racha) : null),
-        el("div", "sala-puesto", el("b", null, g.puesto + "º"), el("span", null, `de ${e.jugadores} · ${g.pts.toLocaleString("es")} pts`)));
+        el("div", "sala-puesto", el("span", null, `Llevas ${g.pts.toLocaleString("es")} pts`), el("span", "muted", "Las posiciones se verán al final")));
     }
     function final(e) {
       const g = e.gan && e.gan[s.id]; vivo = false; ls.set("sala_jug", null);
