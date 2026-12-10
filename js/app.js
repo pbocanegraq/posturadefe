@@ -1118,6 +1118,7 @@ function senderos(sub) {
   const S = B.senderos;
   if (sub === "diario") return diario(wrap);
   if (sub === "circulo") return circulo(wrap);
+  if (sub === "tv" || sub.startsWith("tv-")) return reunionTV(wrap, sub.slice(3));
   const o = S.find(x => x.id === sub);
   if (o) return estudiar(wrap, o);
   // Índice
@@ -1128,7 +1129,7 @@ function senderos(sub) {
         el("p", "muted", "Puedes estudiar a solas, con tu propio ritmo, o en un círculo de estudio con tu grupo. Lo que escribas se guarda en tu diario de estudio, solo en este dispositivo.")),
         el("div", "s-avance", el("div", { class: "ring", style: `--v:${Math.round(100 * hechas / S.length)};--rc:var(--oro)` }, el("div", null, `${hechas}/${S.length}`)), el("span", "muted", "orientaciones estudiadas"))),
       el("ol", "s-pasos", PASOS_S.map(([ico, t, dd]) => el("li", null, el("span", "ico", ico), el("b", null, t), el("span", null, dd)))),
-      el("div", "row", el("a", { class: "btn oro", href: "#senderos-diario" }, "📓 Mi diario de estudio"), el("a", { class: "btn linea", href: "#senderos-circulo" }, "👥 Guía para el círculo de estudio"))),
+      el("div", "row", el("a", { class: "btn oro", href: "#senderos-diario" }, "📓 Mi diario de estudio"), el("a", { class: "btn linea", href: "#senderos-circulo" }, "👥 Guía para el círculo de estudio"), el("a", { class: "btn linea", href: "#senderos-tv" }, "📺 Reunión en TV (varios grupos)"))),
     el("div", "s-lista", S.map((x, i) => el("a", { class: "s-card" + (d[x.id] && d[x.id].hecha ? " hecha" : ""), href: "#senderos-" + x.id, style: `animation-delay:${i * 40}ms` },
       el("span", "n", String(i + 1)), el("div", null, el("h3", null, x.titulo), el("p", "muted", `Pág. ${x.p} · ${x.fuente}`)),
       el("span", "estado", d[x.id] && d[x.id].hecha ? "✓ Estudiada" : "Estudiar →")))));
@@ -1235,6 +1236,108 @@ function circulo(wrap) {
       el("p", null, "Un círculo de estudio es un grupo pequeño (4 a 10 personas) que lee y dialoga un texto en profundidad. Los roles rotan en cada sesión para que todos participen y nadie quede como espectador."),
       el("div", "row", sel, dur)), el("div", { style: "height:16px" }), salida);
   plan();
+}
+// ── Modo reunión en TV: un solo televisor, dos o más grupos, sin celulares obligatorios.
+// Seis etapas con tiempos sugeridos; quien facilita escribe en la pantalla las conclusiones de cada grupo.
+// Sin puntos ni ganadores. Las reuniones se guardan en este dispositivo y se descargan como acta en PDF.
+const ETAPAS_TV = [["🔔", "Apertura", 5], ["📖", "Leer", 10], ["🔎", "Comprender", 10], ["💬", "Analizar", 20], ["👥", "Compartir", 15], ["🌅", "Aplicar y cierre", 10], ["📄", "Acta", 0]];
+function reunionTV(wrap, sub) {
+  const S = B.senderos; const todas = () => ls.get("reuniones", []);
+  const guardar = r => { const l = todas().filter(x => x.id !== r.id); l.unshift(r); ls.set("reuniones", l.slice(0, 40)); };
+  const ver = todas().find(r => r.id === sub);
+  if (ver) return sesion(ver, ver.etapa ?? 6);
+  // Preparación
+  const sel = el("select", { "aria-label": "Orientación" }, S.map((x, i) => el("option", { value: x.id }, `${i + 1}. ${x.titulo} (pág. ${x.p})`)));
+  const nG = el("select", { "aria-label": "Número de grupos" }, [2, 3, 4].map(n => el("option", { value: n }, n + " grupos")));
+  const NOMBRES = ["Bambú", "Loto", "León", "Aurora"];
+  const ins = NOMBRES.map((n, i) => el("input", { type: "text", value: n, maxlength: 20, "aria-label": "Nombre del grupo " + (i + 1) }));
+  const pintaIns = () => ins.forEach((x, i) => x.hidden = i >= Number(nG.value)); nG.addEventListener("change", pintaIns);
+  const prev = todas();
+  wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#senderos", style: "background:#fff" }, "← Todas las orientaciones")),
+    el("section", "card", el("p", "eyebrow", "Un televisor para toda la reunión"), el("h2", null, "📺 Reunión en TV"),
+      el("p", null, "Conecta la computadora al televisor y pon la pantalla completa. La reunión avanza en seis etapas con tiempos sugeridos (unos 70 minutos). Los grupos dialogan y quien facilita escribe sus conclusiones en la pantalla. No hay puntos ni ganadores: lo importante es lo que cada grupo descubre."),
+      el("div", "field", el("b", null, "Orientación"), sel),
+      el("div", "field", el("b", null, "Grupos"), el("div", "row", nG), el("div", "equipos", ins)),
+      el("div", "row", el("button", { class: "btn oro", onclick: () => {
+        const r = { id: "r" + Date.now().toString(36), fecha: Date.now(), o: sel.value, grupos: ins.slice(0, Number(nG.value)).map((x, i) => x.value.trim() || NOMBRES[i]), concl: {}, colectiva: "", det: {} };
+        sesion(r, 0);
+      } }, "Comenzar la reunión →"))),
+    prev.length ? el("section", "card", el("h3", null, "Reuniones anteriores"), el("ul", "tv-prev", prev.map(r => { const o = S.find(x => x.id === r.o);
+      return el("li", null, el("a", { href: "#senderos-tv-" + r.id }, `${new Date(r.fecha).toLocaleDateString("es")} · ${o ? o.titulo : ""}`), el("span", "muted", " · " + r.grupos.join(", "))); }))) : "");
+  pintaIns();
+
+  function sesion(r, etapa) {
+    const o = S.find(x => x.id === r.o) || S[0];
+    const save = () => guardar(r);
+    wrap.replaceChildren(); window.scrollTo(0, 0);
+    history.replaceState(null, "", "#senderos-tv-" + r.id); // recargar o volver retoma esta reunión
+    document.body.classList.add("modo-tv"); onCleanup(() => document.body.classList.remove("modo-tv"));
+    const stage = el("section", "card tv"); 
+    const fs = stage.requestFullscreen ? el("button", { class: "btn linea sm", type: "button", style: "background:#fff", onclick: () => document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen() }, "⛶ Pantalla completa") : "";
+    wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#senderos", style: "background:#fff" }, "← Salir"), fs), stage);
+    const area = (obj, k, ph, filas = 3) => { const t = el("textarea", { rows: filas, placeholder: ph }); t.value = obj[k] || ""; t.addEventListener("input", () => { obj[k] = t.value; save(); }); return t; };
+    function pintar() {
+      const [ico, nom, min] = ETAPAS_TV[etapa]; r.etapa = etapa; save();
+      const barra = el("div", "tv-barra no-print", ETAPAS_TV.map(([i, n], k) => el("button", { type: "button", class: k === etapa ? "activo" : k < etapa ? "hecho" : "", onclick: () => { etapa = k; pintar(); } }, i + " " + n)));
+      const c = el("div", "tv-cuerpo");
+      if (etapa === 0) c.append(
+        el("p", "tv-grande", "Daimoku tres veces al unísono."),
+        el("div", "tv-grupos", r.grupos.map((g, i) => el("div", "tv-g eq" + (i % 4 + 1), el("b", null, g), el("span", null, "🧭 Una persona facilita el diálogo"), el("span", null, "✍️ Una persona relata la conclusión")))),
+        el("p", "tv-nota", "👵🧑👦 Mezclen edades en cada grupo: la experiencia de los mayores y la mirada de los jóvenes se enriquecen mutuamente."),
+        el("p", "tv-nota", `Hoy estudiaremos: «${o.titulo}» (pág. ${o.p}).`));
+      if (etapa === 1) c.append(
+        o.escena ? el("p", "tv-nota", "📍 " + o.escena) : "",
+        el("blockquote", "tv-cita", o.c), el("p", "tv-nota", "Lean por turnos, un párrafo cada persona. La frase central aparece resaltada."),
+        el("div", "tv-paginas", rango(o.p).map(n => el("div", "hoja-print", el("img", { src: `paginas/p${String(pdfDe(n)).padStart(2, "0")}.webp`, alt: "Página " + n }),
+          ...((o.hl || {})[String(n)] || []).map(([x, y, w, h]) => el("div", { class: "hl-print", style: `left:${x - .4}%;top:${y - .3}%;width:${w + .8}%;height:${h + .6}%` }))))),
+        el("button", { class: "btn linea", onclick: () => abrirVisor({ paginas: rango(o.p).map(pdfDe), hl: o.hl || {}, titulo: o.titulo }) }, "🔍 Ampliar las páginas"));
+      if (etapa === 2) c.append(el("p", "tv-nota", "Cada grupo conversa 1 minuto y responde en voz alta. Luego se descubre la respuesta del folleto."), relojTV([["Grupos conversan", 60]]),
+        ...o.comprender.map(([q, a], k) => { const r2 = el("div", "tv-resp oculto", "Según el folleto: " + a);
+          return el("div", "tv-preg", el("p", "tv-grande", `${k + 1}. ${q}`), el("button", { class: "btn linea no-print", onclick: e => { r2.classList.remove("oculto"); e.currentTarget.remove(); } }, "Ver la respuesta"), r2); }),
+        botonesPagina(o));
+      if (etapa === 3) c.append(el("ol", "tv-socrat", o.analizar.map(q => el("li", null, q))),
+        el("div", "tv-puente", el("b", null, "Pregunta puente entre generaciones"), el("p", null, "¿Cómo se vive esto en los estudios, en el trabajo y en la familia? Que respondan personas de distintas edades.")),
+        relojTV([["🤫 Pensar en silencio", 60], ["🗣️ En parejas", 180], ["👥 En cada grupo", 300]]));
+      if (etapa === 4) c.append(el("p", "tv-nota", "Quien relata de cada grupo comparte su conclusión; quien facilita la escribe aquí."),
+        el("div", "tv-grupos", r.grupos.map((g, i) => el("label", "tv-g eq" + (i % 4 + 1), el("b", null, "Grupo " + g), area(r.concl, g, "Conclusión del grupo…", 5)))),
+        el("label", "tv-campo", el("b", null, "🤝 Conclusión colectiva de la reunión"), area(r, "colectiva", "Lo que descubrimos juntos…", 3)));
+      if (etapa === 5) c.append(el("div", "s-idea", el("span", "lbl", "Idea central"), el("p", null, o.idea)),
+        el("p", "tv-grande", "🙋 " + o.personal), el("p", "tv-nota", "Cada persona piensa su determinación concreta. Algunas la comparten en voz alta; quien facilita puede anotarlas por grupo."),
+        el("div", "tv-grupos", r.grupos.map((g, i) => el("label", "tv-g eq" + (i % 4 + 1), el("b", null, "Determinaciones · " + g), area(r.det, g, "Nombre: determinación…", 4)))),
+        el("p", "tv-nota", "Para cerrar: daimoku tres veces al unísono."));
+      if (etapa === 6) c.append(acta());
+      const nav = el("div", "row tv-nav no-print",
+        etapa > 0 ? el("button", { class: "btn linea", onclick: () => { etapa--; pintar(); } }, "← Anterior") : "",
+        etapa < 6 ? el("button", { class: "btn oro", onclick: () => { save(); etapa++; pintar(); stage.scrollTo?.(0, 0); window.scrollTo(0, 0); } }, etapa === 5 ? "Terminar y ver el acta →" : "Siguiente etapa →") : "");
+      stage.replaceChildren(barra, el("div", "tv-cab", el("div", null, el("p", "eyebrow", `${o.titulo} · pág. ${o.p}`), el("h2", null, ico + " " + nom)), min ? el("span", "tv-min", `${min} min`) : ""), c, nav);
+    }
+    function acta() {
+      const blq = (t, v) => v && v.trim() ? el("div", "s-dcampo", el("b", null, t), el("p", null, v)) : "";
+      return el("div", "tv-acta",
+        el("p", "muted", `${new Date(r.fecha).toLocaleDateString("es", { dateStyle: "long" })} · Grupos: ${r.grupos.join(", ")} · ${o.fuente}`),
+        el("blockquote", "tv-cita chica", o.c + ` (Postura de Fe, pág. ${o.p})`),
+        ...r.grupos.map(g => blq("Conclusión del grupo " + g, r.concl[g])), blq("Conclusión colectiva", r.colectiva),
+        ...r.grupos.map(g => blq("Determinaciones · " + g, r.det[g])),
+        el("div", "row no-print", el("button", { class: "btn oro", onclick: () => { save(); const a = document.title; document.title = `Acta reunión ${o.titulo}`; print(); setTimeout(() => document.title = a, 1500); } }, "📄 Descargar el acta en PDF"),
+          el("button", { class: "btn linea", onclick: async () => { const t = [`*Reunión: ${o.titulo}* (pág. ${o.p})`, ...r.grupos.map(g => r.concl[g] ? `Grupo ${g}: ${r.concl[g]}` : ""), r.colectiva ? "Conclusión colectiva: " + r.colectiva : "", ...r.grupos.map(g => r.det[g] ? `Determinaciones ${g}: ${r.det[g]}` : "")].filter(Boolean).join("\n\n");
+            try { await navigator.clipboard.writeText(t); toast("Acta copiada"); } catch { toast("No se pudo copiar"); } } }, "Copiar para WhatsApp"),
+          el("a", { class: "btn linea", href: "#senderos-tv" }, "Nueva reunión")),
+        el("p", "hint no-print", "El acta queda guardada en este dispositivo, en «Reuniones anteriores»."));
+    }
+    save(); pintar();
+  }
+}
+// Reloj grande con fases (por ejemplo 1′ en silencio, 3′ en parejas, 5′ en grupo).
+function relojTV(fases) {
+  const lbl = el("b", null, fases.length > 1 ? "Elige una fase para empezar" : fases[0][0]); const t = el("span", "tv-reloj", fmtTime(fases[0][1])); let iv = null;
+  function correr(k) {
+    clearInterval(iv); let r = fases[k][1]; lbl.textContent = fases[k][0]; t.textContent = fmtTime(r); t.classList.remove("fin"); AUD.tic();
+    iv = setInterval(() => { r--; t.textContent = fmtTime(Math.max(0, r)); if (r <= 5 && r > 0) AUD.tic();
+      if (r <= 0) { clearInterval(iv); AUD.ok(); t.classList.add("fin"); if (fases[k + 1]) { toast("Tiempo. Sigue: " + fases[k + 1][0]); setTimeout(() => correr(k + 1), 1500); } } }, 1000);
+  }
+  onCleanup(() => clearInterval(iv));
+  return el("div", "tv-tps", lbl, t, el("div", "row no-print", fases.map(([n, s], k) => el("button", { class: "btn sm linea", type: "button", onclick: () => correr(k) }, `▶ ${n} (${s / 60}′)`)),
+    el("button", { class: "btn sm linea", type: "button", onclick: () => { clearInterval(iv); t.textContent = fmtTime(fases[0][1]); lbl.textContent = "Detenido"; } }, "■ Detener")));
 }
 
 // ───────────────────────────────────────── DINÁMICAS
