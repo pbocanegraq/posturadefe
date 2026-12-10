@@ -152,7 +152,7 @@ function registrar(t, ok) { const s = ls.get("temas", {}); const x = s[t] || { o
 function mejor(juego, v) { const m = ls.get("mejores", {}); if (v != null && (m[juego] == null || v > m[juego])) { m[juego] = v; ls.set("mejores", m); return true; } return false; }
 
 // ───────────────────────────────────────── navegación
-const RUTAS = { "": inicio, simulacro, juegos, dinamicas, folleto, unirse };
+const RUTAS = { "": inicio, simulacro, juegos, senderos, dinamicas, folleto, unirse };
 let limpiar = [];
 function onCleanup(f) { limpiar.push(f); }
 function router() {
@@ -200,11 +200,12 @@ function inicio() {
   const mods = [
     ["simulacro", "nichiren-escribiendo", "I", "Simulacro", `${nSel} preguntas de selección y ${B.dev.length} de desarrollo. Cada respuesta muestra el fragmento y la página del folleto.`],
     ["juegos", "toda-alegria", "II", "Juegos", "Concurso en vivo para la reunión, relámpago, la Torre de los Tesoros, parejas, citas y cronología."],
+    ["senderos", "ikeda-escribiendo", "★", "Senderos de oro", "Las orientaciones de La nueva revolución humana (págs. 40-60): leer, comprender, analizar y aplicar, con tu diario de estudio."],
     ["dinamicas", "ikeda-mundial", "III", "Dinámicas", "Genera en segundos el plan de una reunión: lectura, diálogo, actividad y determinación."],
     ["folleto", "portada-oracion", "IV", "El folleto", "Hojea las 60 páginas, busca cualquier palabra y abre el PDF original."],
   ];
   const secMods = el("section", "sec", el("div", "wrap",
-    el("div", "sec-head reveal", el("p", "eyebrow", "Cuatro caminos de estudio"), el("h2", null, "¿Cómo quieres estudiar hoy?")),
+    el("div", "sec-head reveal", el("p", "eyebrow", "Cinco caminos de estudio"), el("h2", null, "¿Cómo quieres estudiar hoy?")),
     el("div", "mods", mods.map(([r, img, n, t, d], i) => el("a", { class: "mcard reveal", href: "#" + r, style: `transition-delay:${i * 80}ms` },
       el("img", { src: `img/${img}.webp`, alt: "", loading: "lazy" }),
       el("div", "in", el("span", "num", n), el("h3", null, t), el("p", null, d), el("span", "go", "Entrar →")))))));
@@ -1096,6 +1097,146 @@ function unirse(sub) {
   }
 }
 
+// ───────────────────────────────────────── SENDEROS DE ORO DE LA NUEVA REVOLUCIÓN HUMANA
+// Cada orientación (págs. 40-60) se estudia en cuatro pasos inspirados en el ciclo de aprendizaje
+// experiencial: Leer (la experiencia del texto), Comprender (qué dice), Analizar (preguntas socráticas,
+// a solas o con «pensar, en parejas, compartir») y Aplicar (conclusión personal y colectiva + determinación).
+// Lo que cada persona escribe se guarda en su diario de estudio, solo en este dispositivo.
+const PASOS_S = [
+  ["📖", "Leer", "Lee la orientación completa en el folleto, despacio y, si estás en grupo, en voz alta."],
+  ["🔎", "Comprender", "Asegúrate de entender qué dice el texto antes de interpretarlo."],
+  ["💬", "Analizar", "Preguntas para pensar a fondo: no tienen una sola respuesta."],
+  ["🌅", "Aplicar", "Saca tu conclusión personal y la del grupo, y escribe tu determinación."],
+];
+const diarioS = () => ls.get("senderos", {});
+function guardarS(id, campos) { const d = diarioS(); d[id] = { ...(d[id] || {}), ...campos, fecha: Date.now() }; ls.set("senderos", d); }
+function senderos(sub) {
+  const bn = banner("ikeda-escribiendo", "Sección especial", "Senderos de oro de La nueva revolución humana",
+    "Las orientaciones de las páginas 40 a 60 del folleto, para leerlas, dialogarlas y convertirlas en fortaleza y convicción.");
+  bn.classList.add("b-senderos"); app.append(bn);
+  const wrap = el("div", "wrap panel"); app.append(wrap, pie());
+  const S = B.senderos;
+  if (sub === "diario") return diario(wrap);
+  if (sub === "circulo") return circulo(wrap);
+  const o = S.find(x => x.id === sub);
+  if (o) return estudiar(wrap, o);
+  // Índice
+  const d = diarioS(); const hechas = S.filter(x => d[x.id] && d[x.id].hecha).length;
+  wrap.append(
+    el("section", "card s-metodo",
+      el("div", "s-intro", el("div", null, el("p", "eyebrow", "Cómo estudiar cada orientación"), el("h2", null, "Cuatro pasos: leer, comprender, analizar y aplicar"),
+        el("p", "muted", "Puedes estudiar a solas, con tu propio ritmo, o en un círculo de estudio con tu grupo. Lo que escribas se guarda en tu diario de estudio, solo en este dispositivo.")),
+        el("div", "s-avance", el("div", { class: "ring", style: `--v:${Math.round(100 * hechas / S.length)};--rc:var(--oro)` }, el("div", null, `${hechas}/${S.length}`)), el("span", "muted", "orientaciones estudiadas"))),
+      el("ol", "s-pasos", PASOS_S.map(([ico, t, dd]) => el("li", null, el("span", "ico", ico), el("b", null, t), el("span", null, dd)))),
+      el("div", "row", el("a", { class: "btn oro", href: "#senderos-diario" }, "📓 Mi diario de estudio"), el("a", { class: "btn linea", href: "#senderos-circulo" }, "👥 Guía para el círculo de estudio"))),
+    el("div", "s-lista", S.map((x, i) => el("a", { class: "s-card" + (d[x.id] && d[x.id].hecha ? " hecha" : ""), href: "#senderos-" + x.id, style: `animation-delay:${i * 40}ms` },
+      el("span", "n", String(i + 1)), el("div", null, el("h3", null, x.titulo), el("p", "muted", `Pág. ${x.p} · ${x.fuente}`)),
+      el("span", "estado", d[x.id] && d[x.id].hecha ? "✓ Estudiada" : "Estudiar →")))));
+}
+function estudiar(wrap, o) {
+  const S = B.senderos, i = S.indexOf(o); let paso = 0;
+  const g = diarioS()[o.id] || {};
+  const area = (campo, ph, filas = 3) => { const t = el("textarea", { rows: filas, placeholder: ph }); t.value = g[campo] || "";
+    t.addEventListener("input", () => { g[campo] = t.value; guardarS(o.id, { [campo]: t.value }); }); return t; };
+  const card = el("section", "card s-estudio");
+  const barra = el("div", "s-barra");
+  wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#senderos", style: "background:#fff" }, "← Todas las orientaciones")), card);
+  function pintar() {
+    barra.replaceChildren(...PASOS_S.map(([ico, t], k) => el("button", { type: "button", class: "s-paso" + (k === paso ? " activo" : k < paso ? " hecho" : ""), onclick: () => { paso = k; pintar(); } }, el("span", null, ico), t)));
+    const cuerpo = el("div", "s-cuerpo");
+    if (paso === 0) cuerpo.append(
+      o.escena ? el("p", "s-escena", "📍 " + o.escena) : "",
+      el("p", null, "Abre las páginas y lee la orientación completa. La frase central aparece resaltada en dorado."),
+      el("button", { class: "btn oro", onclick: () => abrirVisor({ paginas: rango(o.p).map(pdfDe), hl: o.hl || {}, titulo: o.titulo }) }, `📖 Leer la orientación (pág. ${o.p})`),
+      bloqueCita(o, "Frase central"),
+      el("label", "s-campo", el("b", null, "✍️ La frase que más me tocó el corazón"), area("frase", "Cópiala aquí con sus propias palabras…", 2)));
+    if (paso === 1) cuerpo.append(el("p", "muted", "Intenta responder primero en tu mente o en voz alta; luego descubre la respuesta del folleto."),
+      ...o.comprender.map(([q, a], k) => { const r = el("div", "s-resp oculto", el("b", null, "Según el folleto: "), a);
+        return el("div", "s-preg", el("p", "q", `${k + 1}. ${q}`), el("button", { class: "btn linea sm", onclick: e => { r.classList.remove("oculto"); e.currentTarget.remove(); } }, "Ver la respuesta"), r); }),
+      botonesPagina(o));
+    if (paso === 2) cuerpo.append(el("p", "muted", "Estas preguntas no tienen una sola respuesta. Busca en el texto, relaciona con tu vida y escucha otras miradas."),
+      el("ol", "s-socrat", o.analizar.map(q => el("li", null, q))),
+      tps(), el("label", "s-campo", el("b", null, "🗒️ Mis notas del análisis"), area("notas", "Lo que pensé, lo que escuché de otros…", 4)));
+    if (paso === 3) cuerpo.append(el("div", "s-idea", el("span", "lbl", "Idea central"), el("p", null, o.idea)),
+      el("label", "s-campo", el("b", null, "🙋 Conclusión personal: " + o.personal), area("personal", "Escribe tu respuesta…")),
+      el("label", "s-campo", el("b", null, "👥 Conclusión colectiva: " + o.colectivo), area("colectivo", "Lo que concluimos juntos (si estudias en grupo)…")),
+      el("label", "s-campo det", el("b", null, "🌅 Mi determinación concreta"), area("det", "Esta semana voy a…", 2)),
+      el("button", { class: "btn oro", onclick: () => { guardarS(o.id, { hecha: true }); confeti(90); AUD.fanfarria(); toast("Guardado en tu diario de estudio"); fin(); } }, "Guardar en mi diario ✓"));
+    const nav = el("div", "row s-nav",
+      paso > 0 ? el("button", { class: "btn linea", onclick: () => { paso--; pintar(); } }, "← Anterior") : "",
+      paso < 3 ? el("button", { class: "btn oro", onclick: () => { paso++; pintar(); card.scrollIntoView({ behavior: "smooth", block: "start" }); } }, "Siguiente paso →") : "");
+    card.replaceChildren(el("p", "eyebrow", `Orientación ${i + 1} de ${S.length} · pág. ${o.p}`), el("h2", null, o.titulo), el("p", "muted", o.fuente), barra,
+      el("h3", "s-titpaso", PASOS_S[paso][0] + " " + PASOS_S[paso][1]), el("p", "hint", PASOS_S[paso][2]), cuerpo, nav);
+  }
+  function fin() {
+    const sig = S[i + 1];
+    card.replaceChildren(el("div", "s-fin", el("div", { class: "loto-sala late", html: ICO.loto }), el("h2", null, "¡Orientación estudiada!"),
+      el("p", null, "Tu reflexión y tu determinación quedaron en tu diario."), g.det ? el("blockquote", "s-det", g.det) : "",
+      el("div", "row", sig ? el("a", { class: "btn oro", href: "#senderos-" + sig.id }, "Siguiente: " + sig.titulo + " →") : el("a", { class: "btn oro", href: "#senderos-diario" }, "Ver mi diario"),
+        el("a", { class: "btn linea", href: "#senderos" }, "Todas las orientaciones"))));
+  }
+  pintar();
+}
+// Temporizador «Pensar · En parejas · Compartir» para estudiar en grupo.
+function tps() {
+  const fases = [["🤔 Pensar a solas", 60], ["🗣️ Conversar en parejas", 120], ["👥 Compartir con todos", 180]];
+  const lbl = el("b", null, "¿Estudias en grupo? Usa «pensar, en parejas, compartir»"); const t = el("span", "big", ""); let iv = null;
+  const caja = el("div", "s-tps", lbl, t, el("div", "row", fases.map(([n, s], k) => el("button", { class: "btn sm linea", type: "button", onclick: () => correr(k) }, n + ` (${s / 60} min)`))));
+  function correr(k) {
+    clearInterval(iv); let r = fases[k][1]; lbl.textContent = fases[k][0]; t.textContent = fmtTime(r); AUD.tic();
+    iv = setInterval(() => { r--; t.textContent = fmtTime(Math.max(0, r)); if (r <= 3 && r > 0) AUD.tic();
+      if (r <= 0) { clearInterval(iv); AUD.ok(); if (fases[k + 1]) { toast("Tiempo. Siguiente: " + fases[k + 1][0]); correr(k + 1); } else toast("¡Listo! Anoten la conclusión del grupo."); } }, 1000);
+  }
+  onCleanup(() => clearInterval(iv));
+  return caja;
+}
+function diario(wrap) {
+  const d = diarioS(); const S = B.senderos.filter(x => d[x.id] && (d[x.id].hecha || d[x.id].det || d[x.id].personal || d[x.id].frase));
+  const card = el("section", "card s-diario");
+  wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#senderos", style: "background:#fff" }, "← Todas las orientaciones")), card);
+  const campo = (t, v) => v ? el("div", "s-dcampo", el("b", null, t), el("p", null, v)) : "";
+  card.append(el("p", "eyebrow", "Senderos de oro"), el("h2", null, "Mi diario de estudio"),
+    el("p", "muted no-print", "Se guarda solo en este dispositivo. Puedes descargarlo en PDF para conservarlo o compartirlo."),
+    S.length ? el("div", "row no-print", el("button", { class: "btn oro", onclick: () => { const a = document.title; document.title = "Mi diario de estudio - Senderos de oro"; print(); setTimeout(() => document.title = a, 1500); } }, "📄 Descargar PDF"),
+      el("button", { class: "btn linea", onclick: async () => { const txt = S.map(x => { const e = d[x.id]; return `*${x.titulo}* (pág. ${x.p})\n` + [["Frase", e.frase], ["Personal", e.personal], ["Colectiva", e.colectivo], ["Determinación", e.det]].filter(z => z[1]).map(z => `${z[0]}: ${z[1]}`).join("\n"); }).join("\n\n");
+        try { await navigator.clipboard.writeText(txt); toast("Diario copiado"); } catch { toast("No se pudo copiar"); } } }, "Copiar texto")) : el("p", null, "Aún no hay entradas. ", el("a", { href: "#senderos" }, "Empieza por la primera orientación →")),
+    ...S.map(x => { const e = d[x.id];
+      return el("article", "s-entrada", el("h3", null, x.titulo), el("p", "muted", `Pág. ${x.p} · ${x.fuente} · ${new Date(e.fecha).toLocaleDateString("es")}`),
+        campo("La frase que me tocó", e.frase), campo("Mis notas", e.notas), campo("Conclusión personal", e.personal), campo("Conclusión colectiva", e.colectivo), campo("Mi determinación", e.det),
+        el("a", { class: "btn sm linea no-print", href: "#senderos-" + x.id }, "Seguir trabajando →")); }));
+}
+// Guía del círculo de estudio: roles rotativos (como en los círculos de lectura) y plan de la sesión.
+function circulo(wrap) {
+  const S = B.senderos;
+  const sel = el("select", { "aria-label": "Orientación" }, S.map((x, i) => el("option", { value: x.id }, `${i + 1}. ${x.titulo} (pág. ${x.p})`)));
+  const dur = el("select", { "aria-label": "Duración" }, [45, 60, 90].map(n => el("option", { value: n, selected: n === 60 }, n + " minutos")));
+  const salida = el("div");
+  const ROLES = [["🧭", "Quien facilita", "Abre y cierra, cuida que todos hablen y que el diálogo vuelva al texto."], ["📖", "Quien lee", "Lee la orientación en voz alta, con calma y expresión."],
+    ["🔗", "Quien conecta", "Relaciona el texto con la vida diaria, con otras páginas del folleto o con experiencias."], ["✍️", "Quien relata", "Anota las ideas y redacta la conclusión colectiva."], ["⏱️", "Quien cuida el tiempo", "Avisa cuándo pasar de un paso a otro."]];
+  function plan() {
+    const o = S.find(x => x.id === sel.value); const D = Number(dur.value);
+    const t = D === 45 ? [5, 8, 7, 12, 10, 3] : D === 90 ? [8, 12, 12, 28, 22, 8] : [6, 10, 9, 17, 13, 5];
+    let m = 0; const paso = (n, tit, ...c) => { const s = m; m += n; return el("div", "paso", el("div", "min", el("b", null, String(s)), "min · " + n + "′"), el("div", null, el("h3", null, tit), ...c)); };
+    salida.replaceChildren(el("section", "card",
+      el("div", "plan-head", el("div", null, el("p", "eyebrow", `Círculo de estudio · ${D} minutos`), el("h2", null, o.titulo), el("p", "muted", `Pág. ${o.p} · ${o.fuente}`))),
+      el("div", "plan",
+        paso(t[0], "🔔 Apertura", el("p", null, "Daimoku tres veces al unísono. Se reparten los roles (rotan en cada sesión)."), el("ul", "s-roles", ROLES.map(([i, n, d]) => el("li", null, el("b", null, i + " " + n + ": "), d)))),
+        paso(t[1], "📖 Leer", el("p", null, "Quien lee lee la orientación completa en voz alta. Cada persona subraya en silencio la frase que más le toca."), bloqueCita(o, "Frase central")),
+        paso(t[2], "🔎 Comprender", el("ol", null, o.comprender.map(([q, a]) => el("li", null, q, el("br"), el("span", "hint", "Respuesta del folleto: " + a))))),
+        paso(t[3], "💬 Analizar (pensar · en parejas · compartir)", el("p", null, "Un minuto a solas, dos en parejas y luego todos comparten. Quien conecta relaciona con la vida diaria."), el("ol", null, o.analizar.map(q => el("li", null, q)))),
+        paso(t[4], "🌅 Aplicar", el("p", null, el("b", null, "Personal: "), o.personal), el("p", null, el("b", null, "Colectiva: "), o.colectivo), el("p", null, "Quien relata lee la conclusión del grupo. Cada persona escribe su determinación en su diario (app → Senderos de oro).")),
+        paso(t[5], "🙏 Cierre", el("p", null, "Una o dos personas comparten su determinación. Daimoku tres veces y se acuerda la orientación de la próxima sesión."))),
+      el("div", "row no-print", el("button", { class: "btn oro", onclick: () => { const a = document.title; document.title = "Círculo de estudio - " + o.titulo; print(); setTimeout(() => document.title = a, 1500); } }, "📄 Descargar PDF"),
+        el("a", { class: "btn linea", href: "#senderos-" + o.id }, "Estudiarla en la app"))));
+  }
+  sel.addEventListener("change", plan); dur.addEventListener("change", plan);
+  wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#senderos", style: "background:#fff" }, "← Todas las orientaciones")),
+    el("section", "card no-print", el("p", "eyebrow", "Para la reunión"), el("h2", null, "Guía para el círculo de estudio"),
+      el("p", null, "Un círculo de estudio es un grupo pequeño (4 a 10 personas) que lee y dialoga un texto en profundidad. Los roles rotan en cada sesión para que todos participen y nadie quede como espectador."),
+      el("div", "row", sel, dur)), el("div", { style: "height:16px" }), salida);
+  plan();
+}
+
 // ───────────────────────────────────────── DINÁMICAS
 function dinamicas() {
   app.append(banner("ikeda-mundial", "Módulo III", "Generador de dinámicas",
@@ -1159,7 +1300,7 @@ function dinamicas() {
       capc.length ? el("div", "capc-lista", capc.map((q, i) => el("details", "capc-item",
         el("summary", null, el("b", null, `${i + 1}. ${q.q}`), el("ol", { type: "A" }, shuffle([q.a, ...q.d]).map(x => el("li", null, x)))),
         el("p", null, el("b", null, "Respuesta: "), q.a), el("p", "hint", "🪤 " + q.trampa), bloqueCita(q)))) : null,
-      ["duelo", "torre", "capciosas"].includes(act.clave) ? el("a", { class: "btn sm linea no-print", href: { duelo: "#juegos-concurso", torre: "#juegos-torre", capciosas: "#juegos-capciosas" }[act.clave], style: "margin-top:10px" }, "Abrir el juego") : null));
+      ["duelo", "torre", "capciosas", "senderos"].includes(act.clave) ? el("a", { class: "btn sm linea no-print", href: { duelo: "#juegos-concurso", torre: "#juegos-torre", capciosas: "#juegos-capciosas", senderos: "#senderos-circulo" }[act.clave], style: "margin-top:10px" }, "Abrir el juego") : null));
     txt.push(`5. Actividad «${act.nombre}» (${base.act}′): ${aPasos.join(" ")}`);
     capc.forEach((q, i) => txt.push(`   ${i + 1}) ${q.q} — Respuesta: ${q.a}. Trampa: ${q.trampa} (pág. ${q.p})`));
     pasos.push(paso(m(base.cierre), base.cierre, "🌅 Determinación y cierre", el("p", null, cierre), bloqueCita(citaFinal, "Cita para cerrar")));
