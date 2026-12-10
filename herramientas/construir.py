@@ -67,6 +67,31 @@ def leer_paginas():
     return paginas
 
 
+def resaltar_texto(bloques, cita, ref):
+    """Copia los bloques de texto transcrito y marca en cada párrafo el tramo [inicio, fin) de la cita central."""
+    bl = [list(b) for b in bloques]
+    flujo, mapa = [], []  # carácter alfanumérico normalizado → (bloque, posición en el texto original)
+    for bi, b in enumerate(bl):
+        if b[0] != "p":
+            continue
+        for ci, ch in enumerate(b[1]):
+            for c in norm_char(ch):
+                if c.isalnum():
+                    flujo.append(c); mapa.append((bi, ci))
+    pos = "".join(flujo).find(alnum(cita))
+    if pos < 0:
+        print(f"  ! {ref}: la frase central no aparece en el texto transcrito")
+        return bl
+    fin = pos + len(alnum(cita)) - 1
+    tramos = {}
+    for bi, ci in mapa[pos:fin + 1]:
+        a, z = tramos.get(bi, (ci, ci))
+        tramos[bi] = (min(a, ci), max(z, ci))
+    for bi, (a, z) in tramos.items():
+        bl[bi].append([a, z + 1])
+    return bl
+
+
 def rango(p):
     p = str(p)
     if "-" in p:
@@ -162,9 +187,13 @@ def main():
         capc.append(q)
 
     send = []
+    ruta_txt = os.path.join(RAIZ, "herramientas", "senderos_texto.json")
+    textos = json.load(open(ruta_txt, encoding="utf-8")) if os.path.exists(ruta_txt) else {}
     for q in banco.SENDEROS:
         q = dict(q, ref=f"PF-O-{q['id']}")
         marcar(q, "sendero", q["ref"])
+        if q["id"] in textos:
+            q["texto"] = resaltar_texto(textos[q["id"]], q["c"], q["ref"])
         send.append(q)
 
     din = {}

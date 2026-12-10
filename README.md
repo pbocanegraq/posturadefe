@@ -12,7 +12,7 @@ Todo el contenido sale únicamente del folleto (`folleto/postura-de-fe.pdf`).
 |---|---|
 | **Simulacro** | 198 preguntas de selección (una o varias correctas) y 17 de desarrollo, por tema, con cronómetro o tiempo límite. Al revisar cada respuesta se ve el fragmento del folleto que la respalda y se puede abrir la página completa con el fragmento **resaltado en dorado**. |
 | **Juegos** | Concurso en vivo para la reunión (equipos, cuenta regresiva, puntos por rapidez, rachas, tabla y podio), Relámpago (verdadero o falso), Ascenso a la Torre de los Tesoros, Completa la cita, Parejas del loto (memoria), Línea del tiempo y ¿Seguro? Preguntas capciosas. Cada juego tiene su animación (el peregrino que sube la torre, el bambú que crece, la carrera de equipos…). |
-| **Senderos de oro** | Las 18 orientaciones de La nueva revolución humana (págs. 40-60), cada una en cuatro pasos: leer (página completa con la frase central resaltada), comprender, analizar (preguntas socráticas y «pensar, en parejas, compartir») y aplicar (conclusión personal y colectiva y determinación). Diario de estudio personal en PDF , guía para el círculo de estudio con roles rotativos y **Reunión en TV** (un televisor, 2 a 4 grupos, seis etapas con tiempos, conclusiones de cada grupo y acta en PDF). |
+| **Senderos de oro** | Las 18 orientaciones de La nueva revolución humana (págs. 40-60), cada una en cuatro pasos: leer (página completa con la frase central resaltada), comprender, analizar (preguntas socráticas y «pensar, en parejas, compartir») y aplicar (conclusión personal y colectiva y determinación). Diario de estudio personal en PDF , guía para el círculo de estudio con roles rotativos y **Reunión en TV** (un televisor, 2 a 4 grupos, seis etapas con tiempos, lectura del texto transcrito a pantalla completa con párrafos numerados, letra A−/A+ y modo «un párrafo a la vez», conclusiones de cada grupo y acta en PDF). |
 | **Dinámicas** | Genera el plan de una reunión según tema, duración, tamaño del grupo, participantes y formato: apertura, rompehielo, lectura del folleto, diálogo, actividad y determinación. Se copia, se comparte por WhatsApp o se imprime. |
 | **Folleto** | Las 60 páginas con índice, buscador de palabras y enlace al PDF original. El diagrama del Gohonzon (pág. 14) se muestra completo, girado para leerse y ampliado. |
 
@@ -53,6 +53,8 @@ Sin esa base de datos, el resto de la app funciona igual y el modo «Una pantall
 
    Necesita `pdftotext` (paquete poppler-utils). El comando busca cada cita en el PDF para resaltarla en la página y avisa si alguna no aparece tal cual. Regenera `datos/banco.js`, `datos/folleto.js` y `api/_desarrollo.js`.
 3. Sube los cambios a GitHub y Vercel publica la nueva versión sola.
+
+El texto de las orientaciones de Senderos de oro (para leerlo en el televisor) está en `herramientas/senderos_texto.json`, transcrito del PDF con `python3 herramientas/textos_senderos.py` (necesita pdfplumber). Se puede corregir a mano; luego ejecuta `construir.py`.
 
 La página impresa N del folleto es la página N+5 del PDF (las cinco primeras son portada e índice). Las imágenes de las páginas están en `paginas/` y las ilustraciones en `img/`.
 
