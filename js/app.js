@@ -1,0 +1,1260 @@
+/* Postura de Fe · lógica de la app (sin dependencias).
+   Rutas: #inicio · #simulacro[-<tema>] · #juegos[-<juego>] · #dinamicas · #folleto[-<pág>]
+   window.MODO_ARTEFACTO = true oculta lo que no funciona dentro de un artefacto de Claude (PDF, imprimir). */
+(() => {
+"use strict";
+const B = window.BANCO, FOLLETO = window.FOLLETO || [];
+const DES = B.desfase, TOTAL = B.total_paginas;
+const ART = !!window.MODO_ARTEFACTO;
+const $ = (s, r = document) => r.querySelector(s);
+const app = $("#app");
+
+// ───────────────────────────────────────── utilidades
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (typeof attrs === "string") e.className = attrs;
+  else if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "html") e.innerHTML = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+}
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const LETRAS = "ABCDEFGH";
+const temaNombre = t => B.temas[t].nombre;
+const rango = p => { p = String(p); if (p.includes("-")) { const [a, b] = p.split("-").map(Number); const r = []; for (let i = a; i <= b; i++) r.push(i); return r; } return [Number(p)]; };
+const locTxt = p => (String(p).includes("-") ? "págs. " : "pág. ") + p;
+const fmtTime = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m + ":" + String(s % 60).padStart(2, "0"); };
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem("pf_" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("pf_" + k, JSON.stringify(v)); } catch {} },
+};
+function toast(msg) {
+  const t = el("div", "toast", msg); document.body.append(t); setTimeout(() => t.remove(), 2200);
+}
+function confeti(n = 90) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const c = el("div", "confeti"); const col = ["#E2A93B", "#F4C96B", "#D24F76", "#2F7A4C", "#2A3380", "#fff"];
+  for (let i = 0; i < n; i++) {
+    const s = el("i"); s.style.left = Math.random() * 100 + "%"; s.style.background = pick(col);
+    s.style.animationDelay = Math.random() * .8 + "s"; s.style.animationDuration = 1.8 + Math.random() * 1.6 + "s";
+    s.style.transform = `rotate(${Math.random() * 360}deg)`; c.append(s);
+  }
+  document.body.append(c); setTimeout(() => c.remove(), 4200);
+}
+const ICO = {
+  pagina: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
+  loto: '<svg viewBox="0 0 48 48" fill="none"><path d="M24 8c4 5 6 10 6 15s-2 9-6 12c-4-3-6-7-6-12s2-10 6-15z" fill="currentColor" opacity=".95"/><path d="M8 20c6 0 11 3 14 8 1 3 1 5 0 7-6-1-11-4-13-9-1-2-1-4-1-6zM40 20c-6 0-11 3-14 8-1 3-1 5 0 7 6-1 11-4 13-9 1-2 1-4 1-6z" fill="currentColor" opacity=".7"/><path d="M6 38c6 2 12 3 18 3s12-1 18-3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>',
+};
+const AUD = (() => { // sonidos sintetizados (sin archivos): se pueden apagar
+  let ctx = null, musicaTimer = null;
+  const on = () => ls.get("sonido", true);
+  const c = () => (ctx ||= new (window.AudioContext || window.webkitAudioContext)());
+  function tono(f, dur = .15, tipo = "sine", vol = .12, cuando = 0) {
+    if (!on()) return; try {
+      const a = c(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime + cuando;
+      o.type = tipo; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01);
+      g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .02);
+    } catch {}
+  }
+  return {
+    on, toggle() { ls.set("sonido", !on()); if (!on()) this.parar(); return on(); },
+    tic() { tono(880, .05, "square", .04); },
+    ok() { [523, 659, 784, 1047].forEach((f, i) => tono(f, .22, "triangle", .1, i * .07)); },
+    mal() { tono(196, .3, "sawtooth", .06); tono(155, .35, "sawtooth", .05, .12); },
+    fanfarria() { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tono(f, .3, "triangle", .11, i * .13)); },
+    musica() { // bucle pentatónico suave para el lobby y la cuenta regresiva
+      this.parar(); if (!on()) return; const esc = [262, 294, 330, 392, 440, 523, 587, 659]; let i = 0;
+      musicaTimer = setInterval(() => { tono(esc[(i * 3 + (i >> 2)) % esc.length], .5, "sine", .05); if (i % 4 === 0) tono(131, .9, "triangle", .05); i++; }, 280);
+    },
+    parar() { clearInterval(musicaTimer); musicaTimer = null; },
+  };
+})();
+
+// ───────────────────────────────────────── visor de páginas (con el fragmento resaltado)
+// item.hl = { "<pág impresa>": [[x,y,w,h] en %] }
+function pdfDe(impresa) { return impresa + DES; }
+function etiquetaPdf(n) { return n === 1 ? "Portada" : n <= DES ? "Índice" : "pág. " + (n - DES); }
+function abrirVisor({ paginas, hl = {}, titulo = "Folleto Postura de Fe", inicio = 0, sinResaltar = false }) {
+  // paginas: lista de números de página del PDF
+  let idx = inicio, zoom = false;
+  const prev = document.activeElement;
+  const visor = el("div", { class: "visor", role: "dialog", "aria-modal": "true", "aria-label": "Página del folleto" });
+  const tit = el("div", "tit");
+  const hoja = el("div", "hoja");
+  const lienzo = el("div", "lienzo", hoja);
+  const bPrev = el("button", { class: "ib", "aria-label": "Página anterior", onclick: () => ir(-1) }, "‹");
+  const bNext = el("button", { class: "ib", "aria-label": "Página siguiente", onclick: () => ir(1) }, "›");
+  const bZoom = el("button", { class: "ib", "aria-label": "Ampliar", title: "Ampliar", onclick: () => { zoom = !zoom; hoja.classList.toggle("zoom", zoom); } }, "⤢");
+  const bPdf = el("a", { class: "ib", title: "Abrir el PDF en esta página", "aria-label": "Abrir el PDF", target: "_blank", rel: "noopener" }, "⇱");
+  const bX = el("button", { class: "ib", "aria-label": "Cerrar", onclick: cerrar }, "✕");
+  const tabs = el("div", "tabs");
+  const nota = el("p", "nota");
+  visor.append(el("div", "bar", tit, bPrev, bNext, bZoom, ART ? null : bPdf, bX), tabs, lienzo, nota);
+  let lista = paginas.slice();
+  function pintar() {
+    const n = lista[idx];
+    const imp = n - DES;
+    tit.replaceChildren(etiquetaPdf(n), el("small", null, titulo));
+    zoom = n === 14 + DES && innerWidth < 900; hoja.classList.toggle("zoom", zoom); // el diagrama del Gohonzon se abre ampliado
+    hoja.replaceChildren(el("img", { src: `paginas/p${String(n).padStart(2, "0")}.webp`, alt: "Página " + etiquetaPdf(n) + " del folleto" }));
+    const rects = sinResaltar ? null : hl[String(imp)];
+    if (rects) rects.forEach(([x, y, w, h]) => {
+      const d = el("div", "hl"); Object.assign(d.style, { left: (x - .4) + "%", top: (y - .3) + "%", width: (w + .8) + "%", height: (h + .6) + "%" }); hoja.append(d);
+    });
+    nota.textContent = rects ? "El fragmento que respalda la respuesta está resaltado en dorado."
+      : n === 14 + DES ? "El diagrama se entiende como un todo: cada número del esquema corresponde a su explicación en español en las columnas. Usa ⤢ para ampliar." : "";
+    bPdf.href = `folleto/postura-de-fe.pdf#page=${n}`;
+    bPrev.disabled = n <= 1; bNext.disabled = n >= TOTAL;
+    tabs.replaceChildren(...(paginas.length > 1 ? paginas.map((p, i) => el("button", { "aria-pressed": String(lista[idx] === p), onclick: () => { lista = paginas.slice(); idx = i; pintar(); } }, etiquetaPdf(p))) : []));
+    lienzo.scrollTop = 0;
+    if (rects && rects.length) requestAnimationFrame(() => {
+      const img = hoja.querySelector("img");
+      const go = () => { const y = rects[0][1] / 100 * hoja.offsetHeight - 80; lienzo.scrollTo({ top: Math.max(0, y), behavior: "smooth" }); };
+      img.complete ? go() : img.addEventListener("load", go, { once: true });
+    });
+  }
+  function ir(d) { // navegar libremente por el folleto
+    const n = lista[idx] + d; if (n < 1 || n > TOTAL) return;
+    if (!lista.includes(n)) { lista = [n]; idx = 0; } else idx = lista.indexOf(n);
+    pintar();
+  }
+  function tecla(e) { if (e.key === "Escape") cerrar(); if (e.key === "ArrowRight") ir(1); if (e.key === "ArrowLeft") ir(-1); }
+  function cerrar() { visor.remove(); document.removeEventListener("keydown", tecla); document.body.style.overflow = ""; prev && prev.focus && prev.focus(); }
+  document.addEventListener("keydown", tecla);
+  document.body.style.overflow = "hidden";
+  document.body.append(visor); pintar(); bX.focus();
+}
+function botonesPagina(item, opts = {}) {
+  const pags = rango(item.p);
+  const acc = el("div", "acc");
+  pags.forEach((imp, i) => acc.append(el("button", { class: "pgbtn", type: "button", html: ICO.pagina + " Ver pág. " + imp,
+    onclick: () => abrirVisor({ paginas: pags.map(pdfDe), hl: item.hl || {}, inicio: i, titulo: opts.titulo || "Fragmento que respalda la respuesta", sinResaltar: opts.sinResaltar }) })));
+  if (pags.length > 1) acc.append(el("button", { class: "pgbtn", type: "button", html: ICO.pagina + " Ver todas (" + pags.length + ")",
+    onclick: () => abrirVisor({ paginas: pags.map(pdfDe), hl: item.hl || {}, titulo: "Páginas completas" }) }));
+  return acc;
+}
+function bloqueCita(item, lbl = "Según el folleto") {
+  const frags = String(item.c || "").split(/\s*\[…\]\s*/);
+  return el("figure", "cita",
+    el("span", "lbl", lbl + " · " + locTxt(item.p)),
+    ...frags.map(f => el("p", null, f.replace(/^[«“"‘']|[»”"’']$/g, "").trim())),
+    botonesPagina(item));
+}
+
+// ───────────────────────────────────────── progreso guardado
+function registrar(t, ok) { const s = ls.get("temas", {}); const x = s[t] || { ok: 0, n: 0 }; x.n++; if (ok) x.ok++; s[t] = x; ls.set("temas", s); }
+function mejor(juego, v) { const m = ls.get("mejores", {}); if (v != null && (m[juego] == null || v > m[juego])) { m[juego] = v; ls.set("mejores", m); return true; } return false; }
+
+// ───────────────────────────────────────── navegación
+const RUTAS = { "": inicio, simulacro, juegos, dinamicas, folleto, unirse };
+let limpiar = [];
+function onCleanup(f) { limpiar.push(f); }
+function router() {
+  limpiar.forEach(f => { try { f(); } catch {} }); limpiar = []; AUD.parar();
+  // rutas con nombres simples (#simulacro, #juegos-torre, #folleto-14) para que funcionen también como artefacto
+  const h = (location.hash || "").replace(/^#\/?/, "").replace(/\//g, "-");
+  let [sec = "", ...resto] = h.split("-"); const sub = resto.join("-");
+  if (sec === "inicio") sec = "";
+  document.querySelectorAll("[data-nav]").forEach(a => a.setAttribute("aria-current", a.dataset.nav === sec ? "page" : "false"));
+  app.replaceChildren();
+  (RUTAS[sec] || inicio)(sub);
+  window.scrollTo(0, 0);
+  const h1 = app.querySelector("h1"); if (h1) h1.setAttribute("tabindex", "-1");
+  observarReveal();
+}
+function observarReveal() {
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
+  app.querySelectorAll(".reveal").forEach(n => io.observe(n));
+}
+function banner(img, eyebrow, titulo, texto) {
+  return el("header", "banner", el("img", { src: "img/" + img + ".webp", alt: "" }),
+    el("div", "wrap", el("p", "eyebrow", eyebrow), el("h1", null, titulo), el("p", null, texto)));
+}
+
+// ───────────────────────────────────────── INICIO
+function inicio() {
+  const nSel = B.sel.length, nTot = B.sel.length + B.dev.length + B.vf.length + B.citas.length;
+  const st = ls.get("temas", {});
+  const hero = el("header", "hero",
+    el("div", { class: "bg", style: "background-image:url(img/loto-iluminado.webp)" }),
+    el("div", "wrap",
+      el("p", "org", "Departamento de Estudio · Soka Gakkai Internacional de Panamá"),
+      el("h1", { html: "Postura <em>de</em> Fe" }),
+      el("p", "lema", "Las bases de la fe en el budismo de Nichiren Daishonin"),
+      el("p", { class: "autor", html: "Una herramienta para refrescar, una y otra vez, los conceptos que son la base de nuestra práctica. Contribución de <b>Paulino Bocanegra Quesada</b>, miembro de la Soka Gakkai de Panamá." }),
+      el("div", "cta",
+        el("a", { class: "btn oro", href: "#simulacro" }, "Comenzar el simulacro"),
+        el("a", { class: "btn claro", href: "#juegos" }, "Jugar y aprender")),
+      el("div", "chips",
+        el("div", "chip-stat", el("b", null, String(nTot)), el("span", null, "preguntas y retos")),
+        el("div", "chip-stat", el("b", null, "7"), el("span", null, "temas del folleto")),
+        el("div", "chip-stat", el("b", null, "6"), el("span", null, "juegos")),
+        el("div", "chip-stat", el("b", null, "60"), el("span", null, "páginas consultables")))));
+
+  const mods = [
+    ["simulacro", "nichiren-escribiendo", "I", "Simulacro", `${nSel} preguntas de selección y ${B.dev.length} de desarrollo. Cada respuesta muestra el fragmento y la página del folleto.`],
+    ["juegos", "toda-alegria", "II", "Juegos", "Concurso en vivo para la reunión, relámpago, la Torre de los Tesoros, parejas, citas y cronología."],
+    ["dinamicas", "ikeda-mundial", "III", "Dinámicas", "Genera en segundos el plan de una reunión: lectura, diálogo, actividad y determinación."],
+    ["folleto", "portada-oracion", "IV", "El folleto", "Hojea las 60 páginas, busca cualquier palabra y abre el PDF original."],
+  ];
+  const secMods = el("section", "sec", el("div", "wrap",
+    el("div", "sec-head reveal", el("p", "eyebrow", "Cuatro caminos de estudio"), el("h2", null, "¿Cómo quieres estudiar hoy?")),
+    el("div", "mods", mods.map(([r, img, n, t, d], i) => el("a", { class: "mcard reveal", href: "#" + r, style: `transition-delay:${i * 80}ms` },
+      el("img", { src: `img/${img}.webp`, alt: "", loading: "lazy" }),
+      el("div", "in", el("span", "num", n), el("h3", null, t), el("p", null, d), el("span", "go", "Entrar →")))))));
+
+  const secTemas = el("section", { class: "sec", style: "padding-top:0" }, el("div", "wrap",
+    el("div", "sec-head reveal", el("p", "eyebrow", "Los temas del folleto"), el("h2", null, "Tu avance por tema"),
+      el("p", "muted", "Toca un tema para practicarlo. La barra muestra tus aciertos en este dispositivo.")),
+    el("div", "temas", Object.entries(B.temas).map(([t, x]) => {
+      const s = st[t], pct = s && s.n ? Math.round(100 * s.ok / s.n) : 0;
+      const n = B.sel.filter(q => q.t == t).length;
+      return el("a", { class: "tcard reveal", "data-t": t, href: "#simulacro-" + t },
+        el("span", "n", t), el("h3", null, x.nombre), el("p", null, x.desc),
+        el("div", "meter", el("i", { style: `width:${pct}%` })),
+        el("small", null, s && s.n ? `${pct}% de aciertos · ${s.n} respondidas` : `${n} preguntas por descubrir`));
+    }))));
+
+  const secMaestros = el("section", "sec maestros", el("div", "wrap grid",
+    el("figure", "reveal", el("img", { src: "img/tres-maestros.webp", alt: "Los tres presidentes de la Soka Gakkai: Tsunesaburo Makiguchi, Josei Toda y Daisaku Ikeda", loading: "lazy" })),
+    el("div", "reveal",
+      el("p", "eyebrow", "Nuestros tres maestros"),
+      el("h2", null, "La senda de maestro y discípulo"),
+      el("blockquote", null, "«A través del diálogo del mentor y el discípulo, se concibió el término “creación de valores”.»",
+        el("span", "src", "La nueva revolución humana, vol. 23 · pág. 52 del folleto")),
+      el("div", "trio",
+        el("div", null, el("b", null, "Makiguchi"), el("span", null, "«En una palabra, crear valor»")),
+        el("div", null, el("b", null, "Toda"), el("span", null, "«Lo que cuenta son las acciones»")),
+        el("div", null, el("b", null, "Ikeda"), el("span", null, "«Dígales que ha llegado la aurora»"))),
+      el("div", { class: "cta" }, el("a", { class: "btn oro", href: "#simulacro-7" }, "Practicar este tema")))));
+
+  const gal = [
+    ["nichiren-rumbo-tatsunokuchi", "Nichiren Daishonin rumbo a Tatsunokuchi", "ancha"],
+    ["nichiren-tatsunokuchi", "Tatsunokuchi, 12 de septiembre de 1271"],
+    ["nichiren-escribiendo", "«He inscrito mi vida en tinta sumi»"],
+    ["nichiren-sado", "El exilio en Sado", "ancha"],
+    ["makiguchi-toda", "Los inicios de la Soka Gakkai"],
+    ["toda-ikeda-acuarela", "Toda e Ikeda: mentor y discípulo"],
+  ];
+  const secGal = el("section", { class: "sec", style: "padding-bottom:24px" }, el("div", "wrap",
+    el("div", "sec-head reveal", el("p", "eyebrow", "Galería"), el("h2", null, "Escenas que inspiran el estudio")),
+    el("div", "galeria", gal.map(([img, cap, cls]) => el("figure", { class: "reveal " + (cls || "") },
+      el("img", { src: `img/${img}.webp`, alt: cap, loading: "lazy" }), el("figcaption", null, cap))))));
+
+  const cd = citaDelDia();
+  const secCita = el("section", { class: "sec", style: "padding-top:24px" }, el("div", "wrap",
+    el("div", "citadia reveal", el("img", { src: "img/sendero-bambu.webp", alt: "", loading: "lazy" }),
+      el("p", "eyebrow", "Cita del día"), el("p", "q", "«" + cd.c + "»"),
+      el("span", "src", cd.fuente + " · pág. " + cd.p),
+      el("div", { class: "cta", style: "justify-content:center" },
+        el("button", { class: "btn claro sm", onclick: () => abrirVisor({ paginas: rango(cd.p).map(pdfDe), hl: cd.hl || {}, titulo: "Cita del día" }) }, "Ver en el folleto")))));
+
+  app.append(hero, secMods, secTemas, secMaestros, secGal, secCita, pie());
+}
+function citaDelDia() {
+  const d = new Date(); const i = (d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate()) % B.citas.length;
+  return B.citas[i];
+}
+function pie() {
+  return el("footer", "pie", el("div", "wrap",
+    el("p", { html: "Basado únicamente en el folleto <b>«Postura de Fe»</b> del Departamento de Estudio de la SGI de Panamá." }),
+    el("p", { html: "Contribución de <b>Paulino Bocanegra Quesada</b>, miembro de la SGIP · Desarrollado con Claude." })));
+}
+
+// ───────────────────────────────────────── SIMULACRO
+function simulacro(temaInicial) {
+  app.append(banner("nichiren-escribiendo", "Módulo I", "Simulacro de preguntas",
+    "Pon a prueba lo que sabes del folleto. Al revisar cada respuesta verás el fragmento que la respalda y podrás abrir la página completa."));
+  const wrap = el("div", "wrap narrow panel"); app.append(wrap, pie());
+  configurar(wrap, temaInicial);
+}
+function configurar(wrap, temaInicial) {
+  const cfg = ls.get("cfg", { nSel: 20, nDev: 1, modo: "crono", min: 25, temas: Object.keys(B.temas) });
+  if (temaInicial && B.temas[temaInicial]) cfg.temas = [String(temaInicial)];
+  const card = el("section", "card");
+  const temas = el("div", "tsel", Object.entries(B.temas).map(([t, x]) => {
+    const n = B.sel.filter(q => q.t == t).length, nd = B.dev.filter(q => q.t == t).length;
+    return el("label", { "data-t": t }, el("input", { type: "checkbox", value: t, checked: cfg.temas.includes(t) }),
+      el("span", "n", t), el("span", null, x.nombre, el("small", null, `${n} de selección · ${nd} de desarrollo`)));
+  }));
+  const seg = (name, opts, val) => el("div", "seg", opts.map(([v, txt]) => el("label", null, el("input", { type: "radio", name, value: v, checked: String(val) === String(v) }), el("span", null, txt))));
+  const nSel = seg("nsel", [[10, "10"], [20, "20"], [40, "40"], ["all", "Todas"]], cfg.nSel);
+  const nDev = seg("ndev", [[0, "Ninguna"], [1, "1"], [2, "2"], [3, "3"]], cfg.nDev);
+  const modo = seg("modo", [["libre", "Sin reloj"], ["crono", "Cronómetro"], ["limite", "Tiempo límite"]], cfg.modo);
+  const minIn = el("input", { type: "number", min: 1, max: 300, value: cfg.min, "aria-label": "Minutos" });
+  const limRow = el("div", "row", minIn, el("span", "hint", "minutos"));
+  const msg = el("span", { class: "hint", role: "status" });
+  const val = n => card.querySelector(`input[name=${n}]:checked`).value;
+  const syncModo = () => { limRow.hidden = val("modo") !== "limite"; };
+  card.addEventListener("change", syncModo);
+  const todos = el("button", { class: "linkbtn", type: "button", onclick: () => { const cbs = temas.querySelectorAll("input"); const all = [...cbs].every(c => c.checked); cbs.forEach(c => c.checked = !all); } }, "Marcar o desmarcar todos");
+  const start = el("button", { class: "btn oro", type: "button", onclick: () => {
+    const ts = [...temas.querySelectorAll("input:checked")].map(c => c.value);
+    if (!ts.length) { msg.textContent = "Elige al menos un tema."; return; }
+    const c2 = { nSel: val("nsel"), nDev: Number(val("ndev")), modo: val("modo"), min: Number(minIn.value) || 25, temas: ts };
+    ls.set("cfg", c2);
+    let sel = shuffle(B.sel.filter(q => ts.includes(String(q.t))));
+    if (c2.nSel !== "all") sel = sel.slice(0, Number(c2.nSel));
+    const dev = shuffle(B.dev.filter(q => ts.includes(String(q.t)))).slice(0, c2.nDev);
+    const preguntas = [...sel.map(q => ({ ...q, kind: "sel" })), ...dev.map(q => ({ ...q, kind: "dev" }))];
+    if (!preguntas.length) { msg.textContent = "No hay preguntas con esa selección."; return; }
+    examen(wrap, preguntas, c2);
+  } }, "Comenzar examen");
+  card.append(el("h2", null, "Prepara tu examen"),
+    el("div", "field", el("b", null, "Temas"), todos, temas),
+    el("div", "field", el("b", null, "Preguntas de selección"), el("span", "hint", "Una o varias respuestas correctas."), nSel),
+    el("div", "field", el("b", null, "Preguntas de desarrollo"), el("span", "hint", "Escribes con tus palabras y se compara con los puntos clave del folleto."), nDev),
+    el("div", "field", el("b", null, "Tiempo"), modo, limRow),
+    el("div", "row", start, msg));
+  wrap.replaceChildren(card); syncModo();
+}
+function examen(wrap, preguntas, cfg) {
+  let i = 0, t0 = Date.now(), tick = null; const res = [];
+  const card = el("section", "card");
+  wrap.replaceChildren(card);
+  const limite = cfg.modo === "limite" ? cfg.min * 60 : null;
+  const timer = el("span", { class: "timer", role: "timer" });
+  if (cfg.modo !== "libre") {
+    const upd = () => {
+      const s = (Date.now() - t0) / 1000;
+      if (limite) { const r = limite - s; timer.textContent = "⏱ " + fmtTime(r); timer.classList.toggle("warn", r < 60); if (r <= 0) { clearInterval(tick); terminar(true); } }
+      else timer.textContent = "⏱ " + fmtTime(s);
+    };
+    upd(); tick = setInterval(upd, 1000); onCleanup(() => clearInterval(tick));
+  } else timer.hidden = true;
+  function terminar(porTiempo) { clearInterval(tick); resultados(wrap, preguntas, res, cfg, (Date.now() - t0) / 1000, porTiempo); }
+  function mostrar() {
+    const q = preguntas[i];
+    const bar = el("div", "progress", el("i", { style: `width:${100 * i / preguntas.length}%` }));
+    const head = el("div", "qhead", el("span", "qnum", el("b", null, String(i + 1)), " de " + preguntas.length), timer,
+      el("span", "muted", `${res.filter(r => r.ok === true).length} aciertos`));
+    const tags = el("div", "row", el("span", { class: "tag", "data-t": q.t }, temaNombre(q.t)), q.kind === "dev" ? el("span", "tag", "Desarrollo") : null);
+    const body = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+    const acciones = el("div", "row");
+    const fb = el("div", { class: "feedback", hidden: true, "aria-live": "polite" });
+    const sig = el("button", { class: "btn", type: "button", hidden: true, onclick: () => { i++; i < preguntas.length ? mostrar() : terminar(false); } }, i + 1 < preguntas.length ? "Siguiente →" : "Ver resultado");
+    const salir = el("button", { class: "btn linea sm", type: "button", onclick: () => terminar(false) }, "Terminar examen");
+    card.replaceChildren(bar, head, tags, el("p", "qtext", q.q), body, acciones, fb, el("div", "row", sig));
+    if (q.kind === "sel") preguntaSel(q, body, acciones, fb, sig, salir, r => res.push(r));
+    else preguntaDev(q, body, acciones, fb, sig, salir, r => res.push(r));
+    card.querySelector(".qtext").focus?.();
+  }
+  mostrar();
+}
+function preguntaSel(q, body, acciones, fb, sig, salir, done) {
+  const multi = q.a.length > 1;
+  const opciones = shuffle([...q.a.map(t => ({ t, ok: true })), ...q.d.map(t => ({ t, ok: false }))]);
+  body.append(el("p", "instr", multi ? `Selecciona todas las correctas (${q.a.length}).` : "Selecciona una respuesta."));
+  const marcadas = new Set();
+  const comp = el("button", { class: "btn oro", type: "button", disabled: true }, "Comprobar");
+  const opts = el("div", "opts", opciones.map((o, k) => {
+    const b = el("button", { class: "opt", type: "button", "aria-pressed": "false" }, el("span", "box", LETRAS[k]), el("span", null, o.t));
+    b.addEventListener("click", () => {
+      if (!multi) { marcadas.clear(); opts.querySelectorAll(".opt").forEach(x => x.setAttribute("aria-pressed", "false")); }
+      if (marcadas.has(k)) { marcadas.delete(k); b.setAttribute("aria-pressed", "false"); } else { marcadas.add(k); b.setAttribute("aria-pressed", "true"); }
+      comp.disabled = marcadas.size === 0;
+    });
+    return b;
+  }));
+  body.append(opts);
+  comp.addEventListener("click", () => {
+    const ok = opciones.every((o, k) => o.ok === marcadas.has(k));
+    opts.querySelectorAll(".opt").forEach((b, k) => {
+      b.disabled = true; const o = opciones[k];
+      if (o.ok && marcadas.has(k)) b.classList.add("ok"); else if (!o.ok && marcadas.has(k)) b.classList.add("bad"); else if (o.ok) b.classList.add("missed");
+    });
+    ok ? AUD.ok() : AUD.mal(); registrar(q.t, ok);
+    fb.hidden = false;
+    fb.append(el("div", "verdict " + (ok ? "ok" : "bad"), el("span", "ico", ok ? "✓" : "✗"), ok ? "¡Correcto!" : "No es correcto"),
+      el("div", "ans", el("b", null, multi ? "Respuestas correctas" : "Respuesta correcta"), el("ul", null, q.a.map(a => el("li", null, a)))),
+      bloqueCita(q), el("span", "refid", "ID " + q.ref));
+    comp.remove(); salir.remove(); sig.hidden = false; sig.focus();
+    done({ q, ok, tu: opciones.filter((o, k) => marcadas.has(k)).map(o => o.t) });
+  });
+  acciones.append(comp, salir);
+}
+function preguntaDev(q, body, acciones, fb, sig, salir, done) {
+  const ta = el("textarea", { placeholder: "Escribe aquí tu respuesta con tus propias palabras…", "aria-label": "Tu respuesta" });
+  body.append(el("p", "instr", "Responde con tus palabras. Luego compara con los puntos clave del folleto."), ta);
+  const comp = el("button", { class: "btn oro", type: "button" }, "Comprobar");
+  const st = el("span", { class: "hint", role: "status" });
+  comp.addEventListener("click", async () => {
+    const r = ta.value.trim();
+    if (r.length < 15) { st.textContent = "Escribe un poco más (al menos una o dos frases)."; return; }
+    comp.disabled = true; ta.disabled = true; st.textContent = "Evaluando tu respuesta…";
+    let ev = null;
+    try {
+      const resp = await fetch("api/evaluar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: q.ref, respuesta: r }) });
+      if (resp.ok) ev = await resp.json();
+    } catch {}
+    st.textContent = ""; comp.remove(); salir.remove(); fb.hidden = false;
+    const keys = el("ul", "keys");
+    if (ev) {
+      const ok = ev.veredicto === "correcta" ? true : ev.veredicto === "parcial" ? "parcial" : false;
+      q.claves.forEach((k, j) => keys.append(el("li", ev.logrados.includes(j) ? "hit" : "miss", k)));
+      fb.append(veredicto(ok), el("p", null, ev.comentario), el("div", "ans", el("b", null, "Puntos clave"), keys), bloqueCita(q));
+      ok === true ? AUD.ok() : AUD.mal(); registrar(q.t, ok === true);
+      sig.hidden = false; done({ q, ok, tu: [r] });
+    } else { // autoevaluación con los puntos clave
+      q.claves.forEach(k => keys.append(el("li", null, el("label", null, el("input", { type: "checkbox" }), k))));
+      const auto = el("div", "row");
+      const elegir = ok => { auto.remove(); fb.prepend(veredicto(ok)); registrar(q.t, ok === true); ok === true ? AUD.ok() : AUD.mal(); sig.hidden = false; sig.focus(); done({ q, ok, tu: [r] }); };
+      auto.append(el("button", { class: "btn sm", style: "background:var(--ok)", onclick: () => elegir(true) }, "Sí, correcta"),
+        el("button", { class: "btn sm", style: "background:var(--warn)", onclick: () => elegir("parcial") }, "En parte"),
+        el("button", { class: "btn sm", style: "background:var(--bad)", onclick: () => elegir(false) }, "No"));
+      fb.append(el("p", "hint", "Marca los puntos clave que incluiste y califícate:"), el("div", "ans", el("b", null, "Puntos clave del folleto"), keys), bloqueCita(q), auto);
+    }
+  });
+  acciones.append(comp, salir, st);
+}
+function veredicto(ok) {
+  return ok === true ? el("div", "verdict ok", el("span", "ico", "✓"), "¡Correcta!")
+    : ok === "parcial" ? el("div", "verdict partial", el("span", "ico", "◐"), "Parcialmente correcta")
+    : el("div", "verdict bad", el("span", "ico", "✗"), "Incompleta o incorrecta");
+}
+function resultados(wrap, preguntas, res, cfg, segs, porTiempo) {
+  const pts = res.reduce((s, r) => s + (r.ok === true ? 1 : r.ok === "parcial" ? .5 : 0), 0);
+  const tot = preguntas.length; const pct = Math.round(100 * pts / tot);
+  const medalla = pct >= 90 ? "¡Excelente! Un verdadero rugido de león" : pct >= 75 ? "¡Muy bien! Sigue avanzando" : pct >= 50 ? "Buen esfuerzo: repasa lo que falló" : "Cada repaso es una causa: ¡a intentarlo otra vez!";
+  if (pct >= 75) { confeti(); AUD.fanfarria(); }
+  const hist = ls.get("historial", []); hist.unshift({ f: Date.now(), pct, n: tot }); ls.set("historial", hist.slice(0, 30));
+  const ring = el("div", { class: "ring", style: `--v:${pct};--rc:${pct >= 75 ? "var(--ok)" : pct >= 50 ? "var(--oro)" : "var(--loto)"}` }, el("div", null, pct + "%"));
+  const porTema = {};
+  res.forEach(r => { const x = porTema[r.q.t] ||= { ok: 0, n: 0 }; x.n++; x.ok += r.ok === true ? 1 : r.ok === "parcial" ? .5 : 0; });
+  const falladas = res.filter(r => r.ok !== true);
+  const card = el("section", "card",
+    el("h2", null, porTiempo ? "Se acabó el tiempo" : "Resultado"),
+    el("div", "score", ring, el("div", null, el("p", "medal", medalla),
+      el("p", null, `${pts} de ${tot} puntos · ${res.length} respondidas`),
+      cfg.modo !== "libre" ? el("p", "muted", "Tiempo: " + fmtTime(segs)) : null)),
+    el("div", "bars", Object.entries(porTema).map(([t, x]) => el("div", { class: "bar", "data-t": t },
+      el("span", null, temaNombre(t)), el("span", null, `${x.ok}/${x.n}`), el("div", "track", el("i", { style: `width:${100 * x.ok / x.n}%;background:var(--c)` }))))),
+    falladas.length ? el("div", null, el("h3", { style: "margin-bottom:10px" }, "Para repasar"),
+      el("ul", "review", falladas.map(r => el("li", null,
+        el("span", "q", r.q.q),
+        r.q.kind === "sel" ? el("span", "a", "✓ " + r.q.a.join(" · ")) : null,
+        r.tu.length ? el("span", "tu", "Tu respuesta: " + r.tu.join(" · ").slice(0, 280)) : el("span", "tu", "Sin responder"),
+        bloqueCita(r.q))))) : el("p", "medal", "¡Sin errores!"),
+    el("div", "row no-print",
+      falladas.length ? el("button", { class: "btn oro", onclick: () => examen(wrap, shuffle(falladas.map(r => r.q)), cfg) }, "Repasar las falladas") : null,
+      el("button", { class: "btn linea", onclick: () => configurar(wrap) }, "Nuevo examen"),
+      ART ? null : el("button", { class: "btn linea", onclick: () => print() }, "Imprimir o guardar PDF")));
+  wrap.replaceChildren(card);
+}
+
+// ───────────────────────────────────────── JUEGOS
+const JUEGOS = [
+  { id: "concurso", ico: "🏆", cls: "g6", t: "Concurso en vivo", d: "Para la reunión: equipos, cuenta regresiva, puntos por rapidez, rachas, tabla y podio. Proyéctalo en pantalla.", f: concurso },
+  { id: "relampago", ico: "⚡", cls: "g1", t: "Relámpago", d: "Verdadero o falso contra el reloj. Las rachas multiplican tus puntos.", f: relampago },
+  { id: "torre", ico: "🗼", cls: "g2", t: "Ascenso a la Torre de los Tesoros", d: "Doce pisos de preguntas, pisos seguros y dos comodines.", f: torre },
+  { id: "citas", ico: "📜", cls: "g3", t: "Completa la cita", d: "Elige la palabra que falta en los pasajes del Gosho y de Sensei.", f: completa },
+  { id: "parejas", ico: "🪷", cls: "g4", t: "Parejas del loto", d: "Juego de memoria: une cada concepto con su significado.", f: parejas },
+  { id: "cronologia", ico: "⏳", cls: "g5", t: "Línea del tiempo", d: "Ordena los sucesos del folleto, de Ashoka al Año de la Victoria.", f: cronologia },
+  { id: "capciosas", ico: "🪤", cls: "g7", t: "¿Seguro? Preguntas capciosas", d: "Preguntas con trampa: la opción equivocada suena muy bien. Apuesta si estás segurísimo… o cae en la trampa.", f: capciosas },
+];
+function juegos(sub) {
+  const j = JUEGOS.find(x => x.id === sub);
+  app.append(banner(j ? "toda-alegria" : "toda-alegria", "Módulo II", j ? j.t : "Juegos interactivos", j ? j.d : "Aprende jugando, solo o en grupo. Cada respuesta te lleva al pasaje del folleto que la respalda."));
+  const wrap = el("div", "wrap panel"); app.append(wrap, pie());
+  if (j) { const card = el("section", "card stage");
+    const fs = j.id === "concurso" && card.requestFullscreen ? el("button", { class: "btn linea sm", type: "button", style: "margin-bottom:10px;background:#fff", onclick: () => document.fullscreenElement ? document.exitFullscreen() : card.requestFullscreen() }, "⛶ Pantalla completa") : null;
+    wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#juegos", style: "margin-bottom:10px;background:#fff" }, "← Todos los juegos"), botonSonido(), fs), card); j.f(card); return; }
+  const m = ls.get("mejores", {});
+  if (!ART) wrap.append(el("a", { class: "unirse-cta", href: "#unirse" }, el("span", "ico", "📱"), el("span", null, el("b", null, "¿Te dieron un PIN?"), " Únete al concurso de la reunión desde tu celular"), el("span", "flecha", "→")));
+  wrap.append(el("div", "games", JUEGOS.map(x => el("a", { class: "gcard " + x.cls, href: "#juegos-" + x.id, style: "text-decoration:none" },
+    el("span", "ico", x.ico), m[x.id] != null ? el("span", "best", "Tu récord: " + m[x.id]) : null, el("h3", null, x.t), el("p", null, x.d)))));
+}
+function botonSonido() {
+  const b = el("button", { class: "btn linea sm", style: "margin-bottom:10px;background:#fff", type: "button" });
+  const upd = () => b.textContent = AUD.on() ? "🔊 Sonido activado" : "🔇 Sonido apagado";
+  b.addEventListener("click", () => { AUD.toggle(); upd(); }); upd(); return b;
+}
+function selectorTema(onPick, conTodos = true) {
+  return el("div", "tsel", [
+    conTodos ? el("button", { class: "tcard", type: "button", onclick: () => onPick(null) }, el("span", "n", "★"), el("h3", null, "Todos los temas"), el("p", null, "Preguntas de todo el folleto")) : null,
+    ...Object.entries(B.temas).map(([t, x]) => el("button", { class: "tcard", "data-t": t, type: "button", onclick: () => onPick(t) }, el("span", "n", t), el("h3", null, x.nombre)))]);
+}
+function finJuego(card, titulo, puntos, juego, extra, otraVez) {
+  const record = mejor(juego, puntos);
+  if (record || puntos > 0) { confeti(record ? 140 : 60); AUD.fanfarria(); }
+  card.replaceChildren(el("h2", null, titulo),
+    el("div", "score", el("div", { class: "ring", style: `--v:100;--rc:var(--oro)` }, el("div", null, String(puntos))),
+      el("div", null, el("p", "medal", record ? "¡Nuevo récord personal!" : "Puntos obtenidos"), el("p", "muted", "Récord: " + ls.get("mejores", {})[juego]))),
+    extra || "", el("div", "row", el("button", { class: "btn oro", onclick: otraVez }, "Jugar otra vez"), el("a", { class: "btn linea", href: "#juegos" }, "Otros juegos")));
+}
+
+// Puntaje por rapidez (como en los concursos en vivo): hasta 1000 por respuesta,
+// baja linealmente hasta 500 al agotarse el tiempo; las rachas suman hasta +500.
+const puntosRapidez = (seg, total) => Math.round(1000 * (1 - Math.min(seg, total) / total / 2));
+const bonoRacha = r => Math.min(500, Math.max(0, r - 1) * 100);
+
+// ── Relámpago V/F
+function relampago(card) {
+  const DUR = 60; let pts = 0, racha = 0, maxR = 0, t0, tick, k = 0; const errores = []; const lista = shuffle(B.vf);
+  card.replaceChildren(el("h2", null, "Relámpago: verdadero o falso"), el("p", "muted", `Tienes ${DUR} segundos. Responde rápido: cuanto antes contestes, más puntos; cada acierto seguido sube tu racha.`),
+    el("button", { class: "btn oro", onclick: go }, "¡Empezar!"));
+  function go() {
+    t0 = Date.now(); const tb = el("i", { style: "width:100%" }); const hud = el("div", "hud"); const vf = el("div", "vf-card"); let tq = Date.now();
+    const bV = el("button", { class: "btn v", onclick: () => resp(true) }, "Verdadero"), bF = el("button", { class: "btn f", onclick: () => resp(false) }, "Falso");
+    const zona = el("div", "vf-zona", vf);
+    card.replaceChildren(el("div", "timebar", tb), hud, zona, el("div", "vf-btns", bV, bF), el("p", "hint", "Atajo: tecla V o F."));
+    const tecla = e => { if (e.key === "v" || e.key === "V") resp(true); if (e.key === "f" || e.key === "F") resp(false); };
+    document.addEventListener("keydown", tecla); onCleanup(() => document.removeEventListener("keydown", tecla));
+    const pintarHud = () => hud.replaceChildren(el("span", "big", pts + " pts"), racha > 1 ? el("span", "combo", "🔥 Racha x" + racha) : el("span"), el("span", "big", fmtTime(DUR - (Date.now() - t0) / 1000)));
+    const sigQ = () => { const q = lista[k++ % lista.length]; vf.textContent = q.s; vf.className = "vf-card"; void vf.offsetWidth; vf.classList.add("entra"); vf.q = q; tq = Date.now(); };
+    function resp(v) {
+      const q = vf.q; if (!q) return; const ok = q.v === v;
+      let gana = 0;
+      if (ok) { racha++; maxR = Math.max(maxR, racha); gana = Math.round(puntosRapidez((Date.now() - tq) / 1000, 10) / 10) + bonoRacha(racha) / 10; pts += gana; AUD.ok(); }
+      else { racha = 0; errores.push(q); AUD.mal(); }
+      vf.classList.add(ok ? "flash-ok" : "flash-bad", v ? "sale-v" : "sale-f"); vf.q = null; pintarHud();
+      flotar(zona, ok ? "+" + Math.round(gana) : "✗", ok ? "#2E9E5B" : "#C2413A");
+      if (ok && racha > 1) { const c = hud.querySelector(".combo"); if (c) c.classList.add("pop"); }
+      if (!ok) { zona.classList.remove("temblor"); void zona.offsetWidth; zona.classList.add("temblor"); }
+      setTimeout(sigQ, 380);
+    }
+    tick = setInterval(() => { const r = DUR - (Date.now() - t0) / 1000; tb.style.width = Math.max(0, 100 * r / DUR) + "%"; if (r <= 5 && r > 0) AUD.tic(); pintarHud(); if (r <= 0) fin(); }, 1000);
+    onCleanup(() => clearInterval(tick)); sigQ(); pintarHud();
+    function fin() {
+      clearInterval(tick); document.removeEventListener("keydown", tecla);
+      const extra = errores.length ? el("div", null, el("h3", { style: "margin:6px 0 10px" }, "Repasa estas afirmaciones"),
+        el("ul", "review", errores.map(q => el("li", null, el("span", "q", q.s), el("span", q.v ? "a" : "tu", q.v ? "Era verdadera" : "Era falsa" + (q.x ? ": " + q.x : "")), bloqueCita(q))))) : el("p", "medal", "¡Sin errores!");
+      finJuego(card, "¡Tiempo!", Math.round(pts), "relampago", el("div", null, el("p", null, `Mejor racha: ${maxR} 🔥`), extra), () => relampago(card));
+    }
+  }
+}
+
+// ── Ascenso a la Torre de los Tesoros
+// Escena animada: una torre de 12 pisos que se estrecha hacia la cima y un peregrino que sube
+// un piso por cada acierto; si falla, resbala hasta el último piso seguro.
+const PEREGRINO = '<svg viewBox="0 0 40 64" aria-hidden="true"><ellipse cx="20" cy="61" rx="11" ry="2.6" fill="rgba(0,0,0,.28)"/>'
+  + '<g class="pierna p1"><rect x="14" y="44" width="5" height="15" rx="2.5" fill="#3a2a1c"/></g><g class="pierna p2"><rect x="21" y="44" width="5" height="15" rx="2.5" fill="#3a2a1c"/></g>'
+  + '<path d="M9 26c0-5 5-8 11-8s11 3 11 8l3 22H6z" fill="#E2A93B"/><path d="M20 18c6 0 11 3 11 8l3 22H20z" fill="#C98A12"/>'
+  + '<path d="M12 22l9 13 8-13" fill="none" stroke="#B4492B" stroke-width="3" stroke-linecap="round"/>'
+  + '<g class="brazo"><path d="M10 27l-5 11" stroke="#E7B98C" stroke-width="4" stroke-linecap="round"/></g><path d="M30 27l4 10" stroke="#E7B98C" stroke-width="4" stroke-linecap="round"/>'
+  + '<circle cx="20" cy="11" r="8" fill="#E7B98C"/><path d="M12 10a8 8 0 0 1 16 0c-2-3-5-4-8-4s-6 1-8 4z" fill="#1C1A2B"/><circle cx="17" cy="12" r="1" fill="#1C1A2B"/><circle cx="23" cy="12" r="1" fill="#1C1A2B"/></svg>';
+function escenaTorre(N, PTS) {
+  const esc = el("div", { class: "escena", role: "img", "aria-label": "Torre de los Tesoros" });
+  esc.append(el("div", "luna"), ...Array.from({ length: 18 }, () => { const e = el("i", "astro"); e.style.left = Math.random() * 100 + "%"; e.style.top = Math.random() * 45 + "%"; e.style.animationDelay = Math.random() * 3 + "s"; return e; }));
+  const BASE = 7, ALTO = 82 / N; // en % de la escena
+  const pisos = PTS.slice(0, N).map((p, i) => {
+    const ancho = 92 - i * (44 / Math.max(1, N - 1));
+    const d = el("div", { class: "nivel" + ((i === 3 || i === 7) ? " seguro" : ""), style: `bottom:${BASE + i * ALTO}%;height:${ALTO - .8}%;width:${ancho}%` },
+      el("span", null, `${i + 1} · ${p.toLocaleString("es")}`));
+    esc.append(d); return d;
+  });
+  const remate = el("div", { class: "remate", style: `bottom:${BASE + N * ALTO}%` }, el("span", "joya"), el("span", "rayos"));
+  const suelo = el("div", "suelo");
+  const caminante = el("div", { class: "caminante", html: PEREGRINO });
+  esc.append(remate, suelo, caminante);
+  const altura = n => n >= N ? BASE + N * ALTO + 2 : BASE + n * ALTO; // sobre el piso n (0 = suelo)
+  function ir(n, modo) {
+    caminante.classList.remove("sube", "cae", "salta");
+    void caminante.offsetWidth;
+    caminante.classList.add(modo || "sube");
+    caminante.style.bottom = (n === 0 ? 1.5 : altura(n)) + "%";
+    pisos.forEach((d, i) => { d.classList.toggle("hecho", i < n); d.classList.toggle("actual", i === n); });
+    if (n >= N) { remate.classList.add("brilla"); esc.classList.add("cima"); }
+  }
+  caminante.style.bottom = "1.5%";
+  pisos[0] && pisos[0].classList.add("actual");
+  return { esc, ir };
+}
+function torre(card) {
+  card.replaceChildren(el("h2", null, "Ascenso a la Torre de los Tesoros"),
+    el("p", "muted", "Responde doce preguntas para llegar a la cima. Con cada acierto, el peregrino sube un piso. Los pisos 4 y 8 son seguros: si fallas, resbala hasta el último piso seguro. Tienes dos comodines."),
+    el("h3", null, "Elige el tema"), selectorTema(go));
+  function go(tema) {
+    const pool = shuffle(B.sel.filter(q => q.a.length === 1 && (!tema || q.t == tema)));
+    const N = Math.min(12, pool.length); let piso = 0, comod = { mitad: true, pista: true };
+    const PTS = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 100000];
+    const T = escenaTorre(N, PTS);
+    const zona = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+    card.replaceChildren(el("div", "torre", T.esc, zona));
+    function preguntar() {
+      const q = pool[piso];
+      const opciones = shuffle([{ t: q.a[0], ok: true }, ...shuffle(q.d).slice(0, 3).map(t => ({ t, ok: false }))]);
+      const opts = el("div", "opts");
+      const bMitad = el("button", { class: "btn linea sm", disabled: !comod.mitad, onclick: () => { comod.mitad = false; bMitad.disabled = true; let q2 = 0; opts.querySelectorAll(".opt").forEach((b, k) => { if (!opciones[k].ok && q2 < 2) { b.classList.add("gone"); q2++; } }); } }, "½ Mitad");
+      const bPista = el("button", { class: "btn linea sm", disabled: !comod.pista, onclick: () => { comod.pista = false; bPista.disabled = true; abrirVisor({ paginas: rango(q.p).map(pdfDe), titulo: "Pista: la respuesta está en esta página", sinResaltar: true }); } }, "📖 Pista del folleto");
+      opciones.forEach((o, k) => opts.append(el("button", { class: "opt", type: "button", onclick: () => elegir(k) }, el("span", "box", LETRAS[k]), el("span", null, o.t))));
+      zona.replaceChildren(el("div", "hud", el("span", { class: "tag", "data-t": q.t }, temaNombre(q.t)), el("span", "big", "Piso " + (piso + 1) + " de " + N)), el("p", "qtext", q.q), opts, el("div", "comodines", bMitad, bPista));
+      function elegir(k) {
+        opts.querySelectorAll(".opt").forEach((b, j) => { b.disabled = true; if (opciones[j].ok) b.classList.add("ok"); else if (j === k) b.classList.add("bad"); });
+        const ok = opciones[k].ok; registrar(q.t, ok);
+        if (ok) {
+          AUD.ok(); piso++; T.ir(piso, piso >= N ? "salta" : "sube"); flotar(T.esc, "+" + PTS[piso - 1].toLocaleString("es"));
+          if (piso >= N) confeti(80);
+          zona.append(bloqueCita(q), el("button", { class: "btn oro", onclick: () => piso >= N ? ganar() : preguntar() }, piso >= N ? "¡Llegaste a la cima! Ver resultado" : "Seguir al piso " + (piso + 1) + " ↑"));
+        } else {
+          AUD.mal(); const seguro = piso >= 8 ? 8 : piso >= 4 ? 4 : 0; const puntos = seguro ? PTS[seguro - 1] : 0;
+          setTimeout(() => T.ir(seguro, "cae"), 350);
+          zona.append(bloqueCita(q), el("button", { class: "btn", onclick: () => finJuego(card, "Fin del ascenso", puntos, "torre", el("p", null, `Llegaste al piso ${piso + 1}. Conservas el piso seguro ${seguro || "inicial"}.`), () => torre(card)) }, "Ver resultado"));
+        }
+      }
+    }
+    function ganar() { finJuego(card, "¡Llegaste a la cima de la Torre!", PTS[N - 1], "torre", el("p", null, "«Podemos hacer brillar la Torre de los Tesoros en nuestro interior» (pág. 6)."), () => torre(card)); }
+    preguntar();
+  }
+}
+// Texto que sube y se desvanece (puntos ganados)
+function flotar(cont, texto, color) {
+  const f = el("span", "flota", texto); if (color) f.style.color = color;
+  cont.style.position = cont.style.position || "relative"; cont.append(f); setTimeout(() => f.remove(), 1400);
+}
+
+// Hace volar una copia del texto desde un botón hasta su destino (p. ej. el hueco de la cita).
+function volar(desde, hasta, texto, listo) {
+  const r1 = desde.getBoundingClientRect(), r2 = hasta.getBoundingClientRect();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !r1.width) { listo(); return; }
+  const f = el("span", "vuela", texto); f.style.left = r1.left + "px"; f.style.top = r1.top + "px"; document.body.append(f);
+  const dx = r2.left + r2.width / 2 - (r1.left + f.offsetWidth / 2), dy = r2.top - r1.top;
+  requestAnimationFrame(() => { f.style.transform = `translate(${dx}px,${dy}px) scale(.9)`; f.style.opacity = ".2"; });
+  setTimeout(() => { f.remove(); listo(); }, 520);
+}
+
+// ── Completa la cita
+function completa(card) {
+  const lista = shuffle(B.citas).slice(0, 10); let k = 0, pts = 0, aciertos = 0; const err = [];
+  function ronda() {
+    const q = lista[k];
+    const partes = q.texto.split(/\[\[.+?\]\]/);
+    const hueco = el("span", "hueco", "      ");
+    const opciones = shuffle([q.palabra, ...q.d]);
+    const pal = el("div", "palabras", opciones.map(w => el("button", { class: "opt", type: "button", onclick: e => elegir(w, e.currentTarget) }, el("span", null, w))));
+    const bambu = el("div", { class: "bambu", "aria-label": `Bambú: ${aciertos} de ${lista.length} nudos` },
+      Array.from({ length: lista.length }, (_, i) => el("span", "nudo" + (i < aciertos ? " crecido" : ""), i % 2 ? el("i", "hoja-b der") : el("i", "hoja-b izq"))));
+    const ptsLbl = el("span", "big", pts + " pts");
+    card.replaceChildren(el("div", "hud", el("span", "big", `${k + 1}/${lista.length}`), ptsLbl),
+      el("div", "completa-zona", el("div", "cita-juego", "«" + partes[0], hueco, partes[1] + "»", el("span", "fuente", q.fuente)), bambu), pal);
+    function elegir(w, b) {
+      const ok = w === q.palabra; pal.querySelectorAll(".opt").forEach(x => { x.disabled = true; if (x.textContent === q.palabra) x.classList.add("ok"); });
+      if (!ok) { b.classList.add("bad"); err.push(q); AUD.mal(); hueco.classList.add("temblor"); } else { pts += 100; aciertos++; AUD.ok(); }
+      volar(b, hueco, w, () => {
+        hueco.textContent = q.palabra; hueco.classList.add(ok ? "lleno" : "corregido");
+        if (ok) { const n = bambu.children[aciertos - 1]; if (n) n.classList.add("crecido", "brota"); ptsLbl.textContent = pts + " pts"; flotar(hueco.parentNode, "+100"); }
+      });
+      registrar(q.t, ok);
+      card.append(bloqueCita(q, "En el folleto"), el("button", { class: "btn oro", onclick: () => { k++; k < lista.length ? ronda() : finJuego(card, "¡Citas completadas!", pts, "citas", null, () => completa(card)); } }, k + 1 < lista.length ? "Siguiente cita →" : "Ver resultado"));
+    }
+  }
+  ronda();
+}
+
+// Pequeña lluvia de pétalos de loto alrededor de un elemento.
+function petalos(cont) {
+  for (let i = 0; i < 8; i++) {
+    const p = el("i", "petalo"); const a = (i / 8) * Math.PI * 2;
+    p.style.setProperty("--dx", Math.cos(a) * 60 + "px"); p.style.setProperty("--dy", Math.sin(a) * 50 + "px"); p.style.setProperty("--r", (a * 57) + "deg");
+    cont.append(p); setTimeout(() => p.remove(), 900);
+  }
+}
+
+// ── Parejas (memoria)
+function parejas(card) {
+  card.replaceChildren(el("h2", null, "Parejas del loto"), el("p", "muted", "Voltea dos cartas: si el concepto y su significado coinciden, quedan descubiertas."),
+    el("div", "tsel", B.parejas.map((s, i) => el("button", { class: "tcard", type: "button", "data-t": (i % 7) + 1, onclick: () => go(s) }, el("span", "n", String(s.pares.length)), el("h3", null, s.titulo), el("p", null, locTxt(s.p) + " del folleto")))));
+  function go(set) {
+    const cartas = shuffle(set.pares.flatMap(([a, b], i) => [{ id: i, txt: a, izq: true }, { id: i, txt: b, izq: false }]));
+    let abiertas = [], hechas = 0, movs = 0; const t0 = Date.now(); let bloqueo = false;
+    const info = el("div", "hud");
+    const grid = el("div", "memo", cartas.map(c => {
+      const b = el("button", { class: "mem", type: "button", "aria-label": "Carta oculta" },
+        el("span", { class: "cara dorso", html: ICO.loto }), el("span", "cara frente" + (c.izq ? " izq" : ""), c.txt));
+      b.addEventListener("click", () => {
+        if (bloqueo || b.classList.contains("up")) return;
+        b.classList.add("up"); b.setAttribute("aria-label", c.txt); abiertas.push([b, c]); AUD.tic();
+        if (abiertas.length === 2) {
+          movs++; const [[b1, c1], [b2, c2]] = abiertas;
+          if (c1.id === c2.id && c1.izq !== c2.izq) { b1.classList.add("done"); b2.classList.add("done"); petalos(b1); petalos(b2); hechas++; abiertas = []; AUD.ok();
+            if (hechas === set.pares.length) setTimeout(() => { const s = Math.round((Date.now() - t0) / 1000); const pts = Math.max(100, set.pares.length * 300 - movs * 20 - s * 2);
+              finJuego(card, "¡Todas las parejas!", pts, "parejas", el("div", null, el("p", null, `${movs} movimientos · ${fmtTime(s)}`), el("figure", "cita", el("span", "lbl", "Repasa en el folleto · " + locTxt(set.p)), el("ul", null, set.pares.map(([a, b]) => el("li", null, el("b", null, a + ": "), b))))), () => parejas(card)); }, 600);
+          } else { bloqueo = true; setTimeout(() => { b1.classList.add("no"); b2.classList.add("no"); }, 450);
+            setTimeout(() => { b1.classList.remove("up", "no"); b2.classList.remove("up", "no"); abiertas = []; bloqueo = false; }, 1050); }
+          info.replaceChildren(el("span", "big", `${hechas}/${set.pares.length}`), el("span", "muted", movs + " movimientos"));
+        }
+      });
+      return b;
+    }));
+    info.replaceChildren(el("span", "big", `0/${set.pares.length}`), el("span", "muted", "0 movimientos"));
+    card.replaceChildren(el("h3", null, set.titulo), info, grid);
+  }
+}
+
+// ── Línea del tiempo
+function cronologia(card) {
+  const ev = shuffle(B.crono).slice(0, 6); const orden = [];
+  const lista = el("ol", "crono");
+  const comp = el("button", { class: "btn oro", disabled: true }, "Comprobar orden");
+  const pintar = () => {
+    lista.replaceChildren(...ev.map(e => {
+      const pos = orden.indexOf(e);
+      return el("li", null, el("button", { class: pos >= 0 ? "sel" : "", type: "button", onclick: () => { pos >= 0 ? orden.splice(pos, 1) : orden.push(e); pintar(); } },
+        el("span", "ord", pos >= 0 ? String(pos + 1) : "·"), el("span", null, e.evento)));
+    }));
+    comp.disabled = orden.length !== ev.length;
+  };
+  comp.addEventListener("click", () => {
+    const bien = ev.slice().sort((a, b) => a.orden - b.orden); let aciertos = 0;
+    lista.classList.add("revelada");
+    lista.replaceChildren(...orden.map((e, i) => { const ok = e === bien[i]; if (ok) aciertos++;
+      return el("li", { style: `--i:${i}` }, el("button", { class: ok ? "ok" : "bad", type: "button", onclick: () => abrirVisor({ paginas: rango(e.p).map(pdfDe), titulo: e.fecha }) }, el("span", "ord", String(i + 1)), el("span", "fecha", e.fecha), el("span", null, e.evento))); }));
+    aciertos === ev.length ? AUD.ok() : AUD.mal(); comp.remove();
+    card.append(el("p", "medal", `${aciertos} de ${ev.length} en su lugar`),
+      el("p", "hint", "Toca un suceso para ver la página del folleto que lo cuenta."),
+      el("h3", null, "Orden correcto"), el("ol", null, bien.map(e => el("li", null, el("b", null, e.fecha + ": "), e.evento + " (pág. " + e.p + ")"))),
+      el("div", "row", el("button", { class: "btn oro", onclick: () => { mejor("cronologia", aciertos * 100); cronologia(card); } }, "Otra ronda"), el("a", { class: "btn linea", href: "#juegos" }, "Otros juegos")));
+    mejor("cronologia", aciertos * 100);
+  });
+  card.replaceChildren(el("h2", null, "Línea del tiempo"), el("p", "muted", "Toca los sucesos en el orden en que ocurrieron, del más antiguo al más reciente. Toca de nuevo para desmarcar."), lista, comp);
+  pintar();
+}
+
+// ── ¿Seguro? Preguntas capciosas
+// Cada pregunta tiene una opción «trampa» muy parecida a la correcta. Tras elegir, el jugador apuesta:
+// «¡Segurísimo!» (+200 / −100) o «Creo que sí» (+100 / 0). Al fallar, la trampa se cierra sobre su opción.
+function capciosas(card) {
+  card.replaceChildren(el("h2", null, "¿Seguro? Preguntas capciosas"),
+    el("p", "muted", "Cada pregunta esconde una trampa: una opción que suena correcta y hasta aparece en la misma página del folleto. Elige tu respuesta y luego apuesta: si estás segurísimo ganas el doble… pero si caes, pierdes puntos."),
+    el("h3", null, "Elige un tema"), selectorTema(t => go(t)));
+  function go(tema) {
+    const base = B.capciosas.filter(q => !tema || q.t == tema);
+    const lista = shuffle(base).slice(0, Math.min(10, base.length)); let k = 0, pts = 0, esquivadas = 0; const err = [];
+    function ronda() {
+      const q = lista[k];
+      const opciones = shuffle([{ t: q.a, ok: true }, ...q.d.map(t => ({ t, ok: false }))]);
+      const ptsLbl = el("span", "big", pts + " pts");
+      const lupa = el("div", { class: "lupa", "aria-hidden": "true" }, "🔍");
+      let elegida = -1;
+      const apuesta = el("div", "apuesta oculto",
+        el("b", null, "¿Seguro?"),
+        el("button", { class: "btn oro", type: "button", onclick: () => revelar(true) }, "🔒 ¡Segurísimo! (+200 / −100)"),
+        el("button", { class: "btn linea", type: "button", onclick: () => revelar(false) }, "🤔 Creo que sí (+100 / 0)"));
+      const opts = el("div", "opts", opciones.map((o, j) => el("button", { class: "opt", type: "button", "aria-pressed": "false", onclick: e => {
+        elegida = j; opts.querySelectorAll(".opt").forEach(x => x.setAttribute("aria-pressed", "false")); e.currentTarget.setAttribute("aria-pressed", "true");
+        apuesta.classList.remove("oculto"); AUD.tic(); } }, el("span", "box", LETRAS[j]), el("span", null, o.t))));
+      card.replaceChildren(el("div", "hud", el("span", "big", `${k + 1}/${lista.length}`), el("span", { class: "tag", "data-t": q.t }, temaNombre(q.t)), ptsLbl),
+        el("div", "capc-q", lupa, el("p", "qtext", q.q)), opts, apuesta);
+      function revelar(seguro) {
+        const ok = opciones[elegida].ok; const gana = ok ? (seguro ? 200 : 100) : (seguro ? -100 : 0);
+        pts += gana; ptsLbl.textContent = pts + " pts"; registrar(q.t, ok); apuesta.remove();
+        const botones = [...opts.querySelectorAll(".opt")];
+        botones.forEach((b, j) => { b.disabled = true; if (opciones[j].ok) b.classList.add(j === elegida ? "ok" : "missed"); });
+        const mia = botones[elegida];
+        if (ok) { esquivadas++; AUD.ok(); mia.append(el("span", "escudo", "🛡️")); flotar(mia, (gana > 0 ? "+" : "") + gana, "#2E9E5B"); }
+        else { err.push(q); AUD.mal(); mia.classList.add("bad", "atrapada"); mia.append(el("span", "cepo", "🪤")); if (gana) flotar(mia, String(gana), "#C2413A"); }
+        lupa.classList.add(ok ? "feliz" : "triste");
+        card.append(el("div", "verdict " + (ok ? "ok" : "bad"), el("span", "ico", ok ? "✓" : "✗"), ok ? (seguro ? "¡Esquivaste la trampa con total seguridad!" : "¡Bien! Esquivaste la trampa.") : "¡Caíste en la trampa!"),
+          el("div", "trampa", el("b", null, "🪤 La trampa"), el("p", null, q.trampa)), bloqueCita(q),
+          el("button", { class: "btn oro", onclick: () => { k++; k < lista.length ? ronda() : fin(); } }, k + 1 < lista.length ? "Siguiente pregunta →" : "Ver resultado"));
+      }
+    }
+    function fin() {
+      const extra = el("div", null, el("p", "medal", `Esquivaste ${esquivadas} de ${lista.length} trampas`),
+        err.length ? el("div", null, el("h3", { style: "margin:6px 0 10px" }, "Las trampas en las que caíste"),
+          el("ul", "review", err.map(q => el("li", null, el("span", "q", q.q), el("span", "a", "Respuesta: " + q.a), el("span", "hint", "🪤 " + q.trampa), bloqueCita(q))))) : el("p", null, "¡Ninguna trampa pudo contigo! 🛡️"));
+      finJuego(card, "¡Fin de las preguntas capciosas!", Math.max(0, pts), "capciosas", extra, () => capciosas(card));
+    }
+    ronda();
+  }
+}
+
+// ── Concurso en vivo (pantalla compartida para la reunión)
+// Inspirado en las mecánicas de los concursos en vivo: cuenta regresiva, puntos por rapidez,
+// rachas, distribución de respuestas, tabla de posiciones y podio final. Identidad propia.
+const SIMB = [{ s: "🪷", n: "Loto", c: "#D24F76" }, { s: "☾", n: "Luna", c: "#2A3380" }, { s: "☀", n: "Sol", c: "#C98A12" }, { s: "✦", n: "Estrella", c: "#0F7C78" }];
+function concurso(card) {
+  const prev = ls.get("concurso", { equipos: ["Loto", "Bambú", "León", "Aurora"], n: 10, seg: 20 });
+  const ins = [0, 1, 2, 3, 4, 5].map(i => el("input", { type: "text", value: prev.equipos[i] || "", placeholder: "Equipo o jugador " + (i + 1), maxlength: 24 }));
+  let tema = null;
+  const temaLbl = el("b", null, "Todos los temas");
+  const nSel = el("select", null, [5, 10, 15, 20].map(n => el("option", { value: n, selected: n == prev.n }, n + " preguntas")));
+  const segSel = el("select", null, [10, 20, 30, 45].map(n => el("option", { value: n, selected: n == prev.seg }, n + " segundos")));
+  AUD.musica(); onCleanup(() => AUD.parar());
+  let modo = prev.modo || "pantalla";
+  const campoEq = el("div", "field", el("b", null, "Equipos o jugadores (2 a 6)"), el("div", "equipos", ins));
+  const explica = el("p", "muted");
+  const bEmp = el("button", { class: "btn oro" });
+  const modos = el("div", "modos", [["pantalla", "📺", "Una pantalla, por equipos", "Quien facilita marca la respuesta de cada equipo."], ["pin", "📱", "Cada quien con su celular", "Los participantes entran con un PIN y responden desde su teléfono."]]
+    .map(([v, ico, t, d]) => el("button", { type: "button", class: "modo", "data-v": v, onclick: () => { modo = v; pintarModo(); } }, el("span", "ico", ico), el("b", null, t), el("span", null, d))));
+  function pintarModo() {
+    modos.querySelectorAll(".modo").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === modo));
+    campoEq.hidden = modo === "pin";
+    explica.textContent = modo === "pin"
+      ? "Proyecta esta pantalla. Cada participante abre la app en su celular, toca «Unirse con PIN» y responde allí. Cuanto antes responda bien, más puntos; las rachas suman un bono."
+      : "Proyecta esta pantalla. Cada equipo dice su respuesta en voz alta (o levanta el símbolo) y quien facilita la marca tocando el símbolo en la fila del equipo. Cuanto antes se marque una respuesta correcta, más puntos; las rachas suman un bono.";
+    bEmp.textContent = modo === "pin" ? "Crear sala con PIN" : "¡Comenzar concurso!";
+  }
+  card.replaceChildren(el("p", "eyebrow", "Sala de espera"), el("h2", null, "Concurso en vivo"), modos, explica, campoEq,
+    el("div", "field", el("b", null, "Tema: "), temaLbl, selectorTema(t => { tema = t; temaLbl.textContent = t ? temaNombre(t) : "Todos los temas"; })),
+    el("div", "row", nSel, segSel),
+    el("div", "row", bEmp, botonSonido()));
+  pintarModo();
+  bEmp.addEventListener("click", () => {
+    const eq = ins.map(i => i.value.trim()).filter(Boolean);
+    if (modo === "pin") { ls.set("concurso", { ...prev, modo, n: Number(nSel.value), seg: Number(segSel.value) }); salaPin(tema, Number(nSel.value), Number(segSel.value)); return; }
+    if (eq.length < 2) { toast("Escribe al menos dos equipos"); return; }
+    ls.set("concurso", { equipos: eq, modo, n: Number(nSel.value), seg: Number(segSel.value) });
+    jugar(eq, tema, Number(nSel.value), Number(segSel.value));
+  });
+
+  // ── Modo con PIN: la pantalla proyectada dirige; cada participante responde en su celular (#unirse).
+  async function salaPin(tema, N, SEG) {
+    AUD.parar();
+    if (ART) { card.replaceChildren(el("h2", null, "Modo con PIN"), el("p", null, "Este modo funciona en la versión publicada en Vercel, porque necesita el servicio de salas. En esta vista previa puedes usar el modo «Una pantalla, por equipos»."), el("button", { class: "btn oro", onclick: () => concurso(card) }, "Volver")); return; }
+    card.replaceChildren(el("p", "muted", "Creando la sala…"));
+    let sala;
+    try { sala = await apiSala({ accion: "crear", total: N, seg: SEG }); }
+    catch (e) {
+      card.replaceChildren(el("h2", null, "No se pudo crear la sala"),
+        el("p", null, e.codigo === "sin_servicio" ? "Falta conectar la base de datos de salas en Vercel (Upstash for Redis). El README explica cómo hacerlo en dos minutos." : "Revisa la conexión a internet e inténtalo de nuevo."),
+        el("button", { class: "btn oro", onclick: () => concurso(card) }, "Volver"));
+      return;
+    }
+    const { pin, token } = sala; const host = b => apiSala({ ...b, pin, token });
+    const qs = shuffle(B.sel.filter(q => q.a.length === 1 && q.d.length >= 3 && (!tema || q.t == tema))).slice(0, N);
+    const jug = new Map(); // id -> {n, pts, racha, i, prev, pos}
+    let poll = null; const parar = () => { clearInterval(poll); poll = null; }; onCleanup(parar);
+    card.classList.add("proyector");
+    // Sala de espera
+    const lista = el("div", "burbujas"); const cuenta = el("b", null, "0");
+    const bIni = el("button", { class: "btn oro", disabled: true, onclick: () => { parar(); AUD.parar(); ronda(0); } }, "Empezar");
+    const enlace = location.origin + location.pathname + "#unirse";
+    card.replaceChildren(el("p", "eyebrow", "Sala abierta"), el("h2", null, "Únete desde tu celular"),
+      el("div", "sala-pin", el("div", null, el("span", "muted", "Entra en"), el("b", { class: "enlace" }, enlace.replace(/^https?:\/\//, "")), el("span", "muted", "y escribe el PIN:")),
+        el("div", "pin-grande", pin.slice(0, 3) + " " + pin.slice(3))),
+      el("p", null, cuenta, " participantes conectados"), lista, el("div", "row", bIni, botonSonido()));
+    AUD.musica();
+    const panel = async () => {
+      try {
+        const r = await host({ accion: "panel" });
+        r.jugadores.forEach(j => { if (!jug.has(j.id)) { jug.set(j.id, { n: j.n, pts: 0, racha: 0, i: jug.size }); lista.append(el("span", "burbuja eq" + ((jug.size - 1) % 4 + 1), j.n)); AUD.tic(); } });
+        cuenta.textContent = jug.size; bIni.disabled = jug.size === 0; bIni.textContent = jug.size ? `Empezar con ${jug.size} participante${jug.size > 1 ? "s" : ""}` : "Esperando participantes…";
+        return r;
+      } catch { return null; }
+    };
+    panel(); poll = setInterval(panel, 1500);
+
+    async function ronda(k) {
+      const q = qs[k];
+      const opciones = shuffle([{ t: q.a[0], ok: true }, ...shuffle(q.d).slice(0, 3).map(t => ({ t, ok: false }))]);
+      const big = el("div", "cuenta-big", "3");
+      card.replaceChildren(el("p", { class: "eyebrow", style: "text-align:center" }, `Pregunta ${k + 1} de ${qs.length}`), big);
+      for (const n of [2, 1]) { await new Promise(r => setTimeout(r, 700)); AUD.tic(); big.textContent = n; big.style.animation = "none"; big.offsetWidth; big.style.animation = ""; }
+      await new Promise(r => setTimeout(r, 700));
+      try { await host({ accion: "pregunta", k, correcta: opciones.findIndex(o => o.ok), q: { q: q.q, opciones: opciones.map(o => o.t), t: String(q.t), p: String(q.p) } }); }
+      catch { toast("Problema de conexión; reintentando…"); setTimeout(() => ronda(k), 1500); return; }
+      const t0 = Date.now(); let cerrada = false;
+      const tb = el("i", { style: "width:100%" }); const reloj = el("span", "big", String(SEG)); const resp = el("b", null, "0");
+      card.replaceChildren(el("div", "timebar", tb), el("div", "hud", el("span", { class: "tag", "data-t": q.t }, temaNombre(q.t)), el("span", "muted", `${k + 1}/${qs.length}`), reloj),
+        el("p", "qtext", q.q),
+        el("div", "opts sala-opts", opciones.map((o, j) => el("div", { class: "opt", style: `border-color:${SIMB[j].c}` }, el("span", { class: "box", style: `background:${SIMB[j].c};border-color:${SIMB[j].c};color:#fff` }, SIMB[j].s), el("span", null, o.t)))),
+        el("p", "respondieron", resp, ` de ${jug.size} respondieron`),
+        el("button", { class: "btn linea sm", onclick: () => cerrar() }, "Cerrar respuestas"));
+      AUD.musica();
+      const tick = setInterval(() => { const r = SEG - (Date.now() - t0) / 1000; tb.style.width = Math.max(0, 100 * r / SEG) + "%"; reloj.textContent = Math.max(0, Math.ceil(r)); if (r <= 5 && r > 0) AUD.tic(); if (r <= -0.8) cerrar(); }, 250);
+      onCleanup(() => clearInterval(tick));
+      poll = setInterval(async () => { const r = await panel(); if (r) { if (resp.textContent !== String(r.respuestas)) { resp.textContent = r.respuestas; resp.classList.remove("late"); resp.offsetWidth; resp.classList.add("late"); } if (r.respuestas >= jug.size && jug.size) cerrar(); } }, 1000);
+      async function cerrar() {
+        if (cerrada) return; cerrada = true; clearInterval(tick); parar(); AUD.parar();
+        let est; try { est = await host({ accion: "cerrar" }); } catch { cerrada = false; toast("Problema de conexión; reintentando…"); setTimeout(cerrar, 1200); return; }
+        Object.entries(est.gan || {}).forEach(([id, g]) => { const j = jug.get(id); if (j) { j.pts = g.pts; j.racha = g.racha; } });
+        const max = Math.max(1, ...est.dist); const aciertos = Object.values(est.gan || {}).filter(g => g.ok).length;
+        aciertos ? AUD.ok() : AUD.mal(); registrar(q.t, aciertos > 0);
+        card.replaceChildren(el("p", "qtext", q.q),
+          el("div", "dist", opciones.map((o, j) => el("div", "col", el("b", null, String(est.dist[j])),
+            el("div", { class: "barra", style: `background:${SIMB[j].c};opacity:${o.ok ? 1 : .35};--h:${8 + 100 * est.dist[j] / max}px` }),
+            el("span", { style: "font-size:24px" }, SIMB[j].s + (o.ok ? " ✓" : ""))))),
+          el("div", "verdict ok", el("span", "ico", SIMB[est.correcta].s), opciones[est.correcta].t),
+          el("p", null, `${aciertos} de ${est.jugadores} acertaron.`),
+          bloqueCita(q),
+          el("button", { class: "btn oro", onclick: () => posiciones(k) }, "Ver posiciones →"));
+      }
+    }
+    async function posiciones(k) {
+      const ultima = k + 1 >= qs.length;
+      if (ultima) {
+        let est; try { est = await host({ accion: "fin" }); } catch { est = null; }
+        const orden = est ? est.tabla.map(t => ({ ...jug.get(t.id), n: t.n, pts: t.pts })) : [...jug.values()].sort((a, b) => b.pts - a.pts);
+        card.replaceChildren(el("h2", null, "¡Resultado final!"), podio(orden),
+          el("div", "row", el("button", { class: "btn oro", onclick: () => { card.classList.remove("proyector"); concurso(card); } }, "Nuevo concurso")));
+        confeti(160); AUD.fanfarria(); return;
+      }
+      const orden = [...jug.values()].sort((a, b) => b.pts - a.pts).slice(0, 8);
+      card.replaceChildren(el("h2", null, "Tabla de posiciones"), carrera(orden),
+        jug.size > 8 ? el("p", "muted", `Mostrando los 8 primeros de ${jug.size}.`) : "",
+        el("div", "row", el("button", { class: "btn oro", onclick: () => ronda(k + 1) }, "Siguiente pregunta →")));
+    }
+  }
+
+  function jugar(nombres, tema, N, SEG) {
+    AUD.parar();
+    const eqs = nombres.map((n, i) => ({ n, pts: 0, racha: 0, i }));
+    const qs = shuffle(B.sel.filter(q => q.a.length === 1 && (!tema || q.t == tema))).slice(0, N);
+    let k = 0;
+    card.classList.add("proyector");
+    const intro = n => new Promise(r => { // cuenta 3-2-1
+      let c = 3; const big = el("div", { style: "font-family:var(--f-d);font-size:120px;text-align:center;color:var(--oro);animation:pop .5s var(--pop)" }, "3");
+      card.replaceChildren(el("p", { class: "eyebrow", style: "text-align:center" }, `Pregunta ${n} de ${qs.length}`), big);
+      const t = setInterval(() => { c--; AUD.tic(); if (c <= 0) { clearInterval(t); r(); } else { big.textContent = c; big.style.animation = "none"; big.offsetWidth; big.style.animation = ""; } }, 700);
+      onCleanup(() => clearInterval(t));
+    });
+    async function pregunta() {
+      await intro(k + 1);
+      const q = qs[k];
+      const opciones = shuffle([{ t: q.a[0], ok: true }, ...shuffle(q.d).slice(0, 3).map(t => ({ t, ok: false }))]);
+      const marcas = new Map(); // equipo -> {k, seg}
+      const t0 = Date.now(); let fin = false;
+      const tb = el("i", { style: "width:100%" }); const reloj = el("span", "big", String(SEG));
+      const opts = el("div", "opts", opciones.map((o, j) => el("div", { class: "opt", style: `border-color:${SIMB[j].c}` }, el("span", { class: "box", style: `background:${SIMB[j].c};border-color:${SIMB[j].c};color:#fff` }, SIMB[j].s), el("span", null, o.t))));
+      const filas = el("div", { style: "display:grid;gap:8px" }, eqs.map(e => {
+        const fila = el("div", "row", el("span", { style: "min-width:110px;font-weight:800" }, e.n));
+        SIMB.forEach((s, j) => fila.append(el("button", { class: "btn sm", style: `background:${s.c}`, "aria-label": `${e.n} responde ${s.n}`, onclick: ev => {
+          if (fin || marcas.has(e.i)) return; marcas.set(e.i, { k: j, seg: (Date.now() - t0) / 1000 });
+          fila.querySelectorAll("button").forEach(b => b.disabled = true); ev.currentTarget.disabled = false; ev.currentTarget.style.outline = "3px solid var(--oro-claro)";
+          AUD.tic(); if (marcas.size === eqs.length) cerrar();
+        } }, s.s)));
+        return fila;
+      }));
+      card.replaceChildren(el("div", "timebar", tb), el("div", "hud", el("span", { class: "tag", "data-t": q.t }, temaNombre(q.t)), el("span", "muted", `${k + 1}/${qs.length}`), reloj),
+        el("p", "qtext", q.q), opts, el("p", "hint", "Marca la respuesta de cada equipo:"), filas,
+        el("button", { class: "btn linea sm", onclick: () => cerrar() }, "Cerrar respuestas"));
+      AUD.musica();
+      const tick = setInterval(() => { const r = SEG - (Date.now() - t0) / 1000; tb.style.width = Math.max(0, 100 * r / SEG) + "%"; reloj.textContent = Math.max(0, Math.ceil(r)); if (r <= 5 && r > 0) AUD.tic(); if (r <= 0) cerrar(); }, 250);
+      onCleanup(() => clearInterval(tick));
+      function cerrar() {
+        if (fin) return; fin = true; clearInterval(tick); AUD.parar();
+        const correcta = opciones.findIndex(o => o.ok); const cuenta = [0, 0, 0, 0]; const ganados = [];
+        eqs.forEach(e => { const m = marcas.get(e.i); if (m) cuenta[m.k]++;
+          if (m && m.k === correcta) { e.racha++; const p = puntosRapidez(m.seg, SEG) + bonoRacha(e.racha); e.pts += p; ganados.push([e, p]); } else e.racha = 0; });
+        ganados.length ? AUD.ok() : AUD.mal(); registrar(q.t, ganados.length > 0);
+        const max = Math.max(1, ...cuenta);
+        card.replaceChildren(el("p", "qtext", q.q),
+          el("div", { style: "display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:end;height:150px" }, opciones.map((o, j) =>
+            el("div", { style: "display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end" },
+              el("b", null, String(cuenta[j])),
+              el("div", { style: `width:100%;border-radius:10px 10px 0 0;background:${SIMB[j].c};opacity:${o.ok ? 1 : .35};height:${8 + 100 * cuenta[j] / max}px;transition:height .6s var(--ease)` }),
+              el("span", { style: "font-size:24px" }, SIMB[j].s + (o.ok ? " ✓" : ""))))),
+          el("div", "verdict ok", el("span", "ico", SIMB[correcta].s), opciones[correcta].t),
+          ganados.length ? el("p", null, ganados.map(([e, p]) => `${e.n} +${p}${e.racha > 1 ? " 🔥" + e.racha : ""}`).join(" · ")) : el("p", "muted", "Nadie acertó esta vez."),
+          bloqueCita(q),
+          el("button", { class: "btn oro", onclick: tabla }, "Ver posiciones →"));
+      }
+    }
+    function tabla() {
+      const orden = eqs.slice().sort((a, b) => b.pts - a.pts);
+      const ultima = k + 1 >= qs.length;
+      card.replaceChildren(el("h2", null, ultima ? "¡Resultado final!" : "Tabla de posiciones"),
+        ultima ? podio(orden) : carrera(orden),
+        el("div", "row", ultima ? el("button", { class: "btn oro", onclick: () => { card.classList.remove("proyector"); concurso(card); } }, "Nuevo concurso")
+          : el("button", { class: "btn oro", onclick: () => { k++; pregunta(); } }, "Siguiente pregunta →")));
+      if (ultima) { confeti(160); AUD.fanfarria(); }
+    }
+    pregunta();
+  }
+  // Tabla animada como carrera: cada equipo avanza por su carril desde los puntos que tenía.
+  function carrera(orden) {
+    const max = Math.max(1, ...orden.map(e => e.pts));
+    const filas = orden.map((e, i) => {
+      const antes = e.prev ?? 0, posAntes = e.pos ?? i; const sube = posAntes - i;
+      const corredor = el("span", "corredor", el("span", "ficha", e.n.slice(0, 1).toUpperCase()));
+      corredor.style.left = (100 * antes / max) + "%";
+      const num = el("b", "pts-eq", antes.toLocaleString("es"));
+      const fila = el("div", { class: "carril eq" + ((e.i % 4) + 1), style: `animation:rise .4s var(--ease) ${i * 90}ms both` },
+        el("span", "pos", String(i + 1)), el("span", "nom", e.n + (e.racha > 1 ? ` 🔥${e.racha}` : "") + (sube > 0 ? " ▲" : sube < 0 ? " ▼" : "")),
+        el("span", "pista", corredor), num);
+      setTimeout(() => { corredor.style.left = (100 * e.pts / max) + "%"; corredor.classList.add("corre"); contar(num, antes, e.pts); }, 350 + i * 90);
+      setTimeout(() => corredor.classList.remove("corre"), 1700 + i * 90);
+      e.prev = e.pts; e.pos = i; return fila;
+    });
+    return el("div", "carrera", filas);
+  }
+  function contar(nodo, de, a) {
+    const t0 = performance.now(), D = 1100;
+    const paso = t => { const x = Math.min(1, (t - t0) / D); nodo.textContent = Math.round(de + (a - de) * (1 - Math.pow(1 - x, 3))).toLocaleString("es"); if (x < 1) requestAnimationFrame(paso); };
+    requestAnimationFrame(paso);
+  }
+  function podio(orden) {
+    const alt = [150, 110, 80]; const pos = [1, 0, 2];
+    return el("div", { style: "display:flex;justify-content:center;align-items:flex-end;gap:12px;margin:20px 0" },
+      pos.filter(p => orden[p]).map(p => { const e = orden[p];
+        return el("div", { style: `text-align:center;animation:rise .6s var(--ease) ${(2 - p) * 300}ms both` },
+          el("div", { style: "font-size:34px" }, ["🥇", "🥈", "🥉"][p]), el("b", { style: "display:block;font-size:18px" }, e.n), el("span", "muted", e.pts.toLocaleString("es") + " pts"),
+          el("div", { class: "eq eq" + ((e.i % 4) + 1), style: `height:${alt[p]}px;width:110px;margin-top:8px;display:grid;place-items:center;border-radius:14px 14px 0 0` }, el("b", null, String(p + 1))));
+      }));
+  }
+}
+
+// ───────────────────────────────────────── UNIRSE CON PIN (celular del participante)
+async function apiSala(cuerpo) {
+  let r, j;
+  try { r = await fetch("api/sala", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) }); j = await r.json(); }
+  catch { throw Object.assign(new Error("red"), { codigo: "red" }); }
+  if (!r.ok) throw Object.assign(new Error(j.error || "error"), { codigo: j.error, status: r.status });
+  return j;
+}
+function unirse(sub) {
+  document.body.classList.add("modo-sala"); onCleanup(() => document.body.classList.remove("modo-sala"));
+  const wrap = el("div", "wrap narrow sala-jug"); app.append(wrap);
+  const card = el("section", "card"); wrap.append(card);
+  if (ART) { card.append(el("h2", null, "Unirse con PIN"), el("p", null, "El modo con PIN funciona en la versión publicada en Vercel.")); return; }
+  const guardado = ls.get("sala_jug", null);
+  if (guardado && (!sub || sub === guardado.pin)) return jugarSala(guardado);
+  formulario();
+
+  function formulario(msg) {
+    const pinIn = el("input", { type: "text", inputmode: "numeric", autocomplete: "off", maxlength: 7, placeholder: "PIN de la sala", value: sub || "", class: "pin-in", "aria-label": "PIN de la sala" });
+    const nomIn = el("input", { type: "text", maxlength: 24, placeholder: "Tu nombre", value: ls.get("nombre", ""), "aria-label": "Tu nombre" });
+    const bOk = el("button", { class: "btn oro", type: "submit" }, "¡Entrar!");
+    const f = el("form", "unirse-form", el("div", { class: "loto-sala", html: ICO.loto }), el("h2", null, "Unirse al concurso"),
+      msg ? el("p", "aviso", msg) : null, pinIn, nomIn, bOk, el("p", "hint", "El PIN aparece en la pantalla de la reunión."));
+    f.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      const pin = pinIn.value.replace(/\D/g, ""), nombre = nomIn.value.trim();
+      if (pin.length !== 6) { toast("El PIN tiene 6 números"); pinIn.focus(); return; }
+      if (!nombre) { toast("Escribe tu nombre"); nomIn.focus(); return; }
+      bOk.disabled = true; bOk.textContent = "Entrando…";
+      try {
+        const r = await apiSala({ accion: "unirse", pin, nombre });
+        ls.set("nombre", nombre); const s = { pin, id: r.id, n: r.nombre }; ls.set("sala_jug", s); jugarSala(s);
+      } catch (e) {
+        bOk.disabled = false; bOk.textContent = "¡Entrar!";
+        toast({ sala: "No hay ninguna sala con ese PIN", terminada: "Ese concurso ya terminó", llena: "La sala está llena", sin_servicio: "El modo con PIN aún no está activado", red: "Sin conexión. Inténtalo de nuevo" }[e.codigo] || "No se pudo entrar");
+      }
+    });
+    card.replaceChildren(f);
+  }
+
+  function jugarSala(s) {
+    let vista = "", desfase = 0, respondida = -1, eleg = -1, timer = null, vivo = true, fallos = 0;
+    onCleanup(() => { vivo = false; clearTimeout(timer); });
+    const salir = () => { ls.set("sala_jug", null); vivo = false; clearTimeout(timer); formulario(); };
+    const cab = () => el("div", "sala-cab", el("span", null, "👤 ", el("b", null, s.n)), el("span", "muted", "PIN " + s.pin));
+    async function ciclo() {
+      if (!vivo) return;
+      try {
+        const r = await fetch("api/sala?pin=" + s.pin, { cache: "no-store" }); const d = await r.json();
+        fallos = 0; desfase = d.ahora - Date.now(); pintar(d.e);
+      } catch { if (++fallos === 3) toast("Reconectando…"); }
+      if (vivo) timer = setTimeout(ciclo, vista.startsWith("pregunta") ? 900 : 1500);
+    }
+    function pintar(e) {
+      if (!e) { if (vista !== "nada") { vista = "nada"; ls.set("sala_jug", null); card.replaceChildren(cab(), el("h2", null, "La sala ya no existe"), el("p", null, "El concurso terminó o el PIN cambió."), el("button", { class: "btn oro", onclick: salir }, "Entrar a otra sala")); vivo = false; } return; }
+      const clave = e.fase + ":" + (e.k ?? "");
+      if (e.fase === "pregunta" && respondida === e.k) { if (vista !== clave + ":env") { vista = clave + ":env"; enviada(e); } return; }
+      if (clave === vista) return; vista = clave;
+      if (e.fase === "lobby") card.replaceChildren(cab(), el("div", { class: "loto-sala late", html: ICO.loto }), el("h2", null, "¡Estás dentro!"), el("p", null, "Mira la pantalla de la reunión. El concurso empezará pronto."), el("button", { class: "btn linea sm", onclick: salir }, "Salir"));
+      else if (e.fase === "pregunta") pregunta(e);
+      else if (e.fase === "resultado") resultado(e);
+      else if (e.fase === "fin") final(e);
+    }
+    function pregunta(e) {
+      eleg = -1;
+      const tb = el("i", { style: "width:100%" });
+      const botones = e.q.opciones.map((t, j) => el("button", { class: "sala-btn", type: "button", style: `--c:${SIMB[j].c}`, onclick: () => responder(e, j) }, el("span", "sim", SIMB[j].s), el("span", null, t)));
+      card.replaceChildren(cab(), el("div", "timebar", tb), el("p", "eyebrow", `Pregunta ${e.k + 1} de ${e.total}`), el("p", "qtext sala-q", e.q.q), el("div", "sala-btns", botones));
+      const fin = e.inicio + e.seg * 1000;
+      const anima = () => { if (!tb.isConnected) return; const r = (fin - (Date.now() + desfase)) / (e.seg * 1000); tb.style.width = Math.max(0, 100 * r) + "%"; if (r > 0) requestAnimationFrame(anima); };
+      anima();
+    }
+    async function responder(e, j) {
+      if (respondida === e.k) return; respondida = e.k; eleg = j; AUD.tic();
+      card.querySelectorAll(".sala-btn").forEach((b, i) => { b.disabled = true; if (i === j) b.classList.add("elegido"); });
+      try { await apiSala({ accion: "responder", pin: s.pin, id: s.id, k: e.k, o: j }); vista = ""; }
+      catch (err) { respondida = -1; toast(err.codigo === "tarde" ? "Se acabó el tiempo" : "No se pudo enviar; toca otra vez"); if (err.codigo !== "tarde") card.querySelectorAll(".sala-btn").forEach(b => { b.disabled = false; b.classList.remove("elegido"); }); }
+    }
+    function enviada(e) {
+      card.replaceChildren(cab(), el("div", { class: "sala-sim late", style: `--c:${SIMB[eleg]?.c || "#2A3380"}` }, SIMB[eleg]?.s || "✓"),
+        el("h2", null, "¡Respuesta enviada!"), el("p", "muted", "Espera a que se cierre la pregunta…"));
+    }
+    function resultado(e) {
+      const g = e.gan && e.gan[s.id];
+      if (!g) { card.replaceChildren(cab(), el("h2", null, "Entraste a mitad de pregunta"), el("p", null, "Prepárate para la siguiente.")); return; }
+      if (g.ok) { AUD.ok(); confeti(40); } else AUD.mal();
+      card.replaceChildren(cab(),
+        el("div", "sala-res " + (g.ok ? "bien" : "mal"), el("span", "ico", g.ok ? "✓" : "✗"), el("h2", null, g.ok ? "¡Correcto!" : g.respondio ? "Esta vez no" : "No respondiste a tiempo"),
+          g.ok ? el("p", "gana", "+" + g.gana.toLocaleString("es")) : el("p", null, "La respuesta era: ", el("b", null, SIMB[e.correcta].s + " " + e.q.opciones[e.correcta])),
+          g.racha > 1 ? el("p", "combo pop", "🔥 Racha de " + g.racha) : null),
+        el("div", "sala-puesto", el("b", null, g.puesto + "º"), el("span", null, `de ${e.jugadores} · ${g.pts.toLocaleString("es")} pts`)));
+    }
+    function final(e) {
+      const g = e.gan && e.gan[s.id]; vivo = false; ls.set("sala_jug", null);
+      if (g && g.puesto <= 3) { confeti(140); AUD.fanfarria(); }
+      card.replaceChildren(cab(), el("h2", null, "¡Fin del concurso!"),
+        g ? el("div", "sala-puesto final", el("span", "medalla", ["🥇", "🥈", "🥉"][g.puesto - 1] || "🪷"), el("b", null, g.puesto + "º"), el("span", null, `de ${e.jugadores} · ${g.pts.toLocaleString("es")} pts`)) : "",
+        el("ol", "sala-top", e.tabla.slice(0, 5).map(t => el("li", t.id === s.id ? "yo" : null, el("span", null, t.n), el("b", null, t.pts.toLocaleString("es"))))),
+        el("p", "muted", "Gracias por participar. Repasa las respuestas en el folleto."),
+        el("div", "row", el("a", { class: "btn oro", href: "#juegos" }, "Ver los juegos"), el("button", { class: "btn linea", onclick: salir }, "Otra sala")));
+    }
+    card.replaceChildren(cab(), el("p", "muted", "Conectando…"));
+    ciclo();
+  }
+}
+
+// ───────────────────────────────────────── DINÁMICAS
+function dinamicas() {
+  app.append(banner("ikeda-mundial", "Módulo III", "Generador de dinámicas",
+    "Arma el plan de tu reunión con el contenido del folleto: lectura, diálogo, actividad y determinación. Cópialo, compártelo o imprímelo."));
+  const wrap = el("div", "wrap narrow panel"); app.append(wrap, pie());
+  const prev = ls.get("din", { tema: "1", dur: 60, grupo: "mediano", publico: "general", formato: "presencial" });
+  const seg = (name, opts, val) => el("div", "seg", opts.map(([v, txt]) => el("label", null, el("input", { type: "radio", name, value: v, checked: String(val) === String(v) }), el("span", null, txt))));
+  const form = el("section", "card no-print",
+    el("h2", null, "Tu reunión"),
+    el("div", "field", el("b", null, "Tema"), seg("tema", [["azar", "Sorpréndeme"], ...Object.entries(B.temas).map(([t, x]) => [t, x.nombre])], prev.tema)),
+    el("div", "field", el("b", null, "Duración"), seg("dur", [[30, "30 min"], [45, "45 min"], [60, "60 min"], [90, "90 min"]], prev.dur)),
+    el("div", "field", el("b", null, "Tamaño del grupo"), seg("grupo", [["pequeño", "Pequeño (hasta 8)"], ["mediano", "Mediano (9 a 20)"], ["grande", "Grande (más de 20)"]], prev.grupo)),
+    el("div", "field", el("b", null, "Participantes"), seg("publico", [["general", "General"], ["jovenes", "Jóvenes"], ["nuevos", "Nuevos miembros e invitados"], ["lideres", "Responsables"]], prev.publico)),
+    el("div", "field", el("b", null, "Formato"), seg("formato", [["presencial", "Presencial"], ["virtual", "Virtual"]], prev.formato)),
+    el("div", "field", el("b", null, "Actividad"), seg("act", [["azar", "Sorpréndeme"], ...B.actividades.map(a => [a.clave, a.nombre])], prev.act || "azar")),
+    el("div", "row", el("button", { class: "btn oro", onclick: () => generar() }, "✨ Generar dinámica")));
+  const salida = el("div");
+  wrap.append(form, el("div", { style: "height:18px" }), salida);
+  const v = n => form.querySelector(`input[name=${n}]:checked`).value;
+  function generar() {
+    const o = { tema: v("tema"), dur: Number(v("dur")), grupo: v("grupo"), publico: v("publico"), formato: v("formato"), act: v("act") };
+    ls.set("din", o);
+    const t = o.tema === "azar" ? pick(Object.keys(B.temas)) : o.tema;
+    salida.replaceChildren(plan(t, o)); salida.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function plan(t, o) {
+    const D = B.din[t];
+    const lect = shuffle(D.lecturas).slice(0, o.dur >= 60 ? 2 : 1);
+    const preg = shuffle(D.preguntas).slice(0, o.dur >= 60 ? 3 : 2);
+    if (o.publico === "nuevos") preg.unshift("¿Qué te llamó la atención de lo que escuchamos hoy? No hay respuestas equivocadas.");
+    if (o.publico === "lideres") preg.push("¿Cómo llevaré este punto a quienes acompaño? ¿A quién visitaré esta semana?");
+    if (o.publico === "jovenes") preg.push("¿Cómo vivirías este punto en tus estudios, tu trabajo o tus redes sociales?");
+    const rompe = pick(B.rompehielos);
+    const acts = B.actividades.filter(a => a.grupo === o.grupo || (o.grupo !== "pequeño" && a.grupo === "mediano") || a.grupo === "pequeño");
+    const act = B.actividades.find(a => a.clave === o.act) || pick(acts.length ? acts : B.actividades);
+    // Preguntas capciosas del tema (o de otros si faltan) para la actividad «¿Verdad o trampa?»
+    const capc = act.clave === "capciosas" ? shuffle(B.capciosas.filter(q => q.t == t)).concat(shuffle(B.capciosas.filter(q => q.t != t))).slice(0, o.dur >= 60 ? 5 : 3) : [];
+    const cierre = pick(B.cierres);
+    const citaFinal = pick(B.citas.filter(c => c.t == t).concat(B.citas.filter(c => c.t != t)).slice(0, 4));
+    const virtual = o.formato === "virtual";
+    // distribución del tiempo
+    const base = { apertura: 8, rompe: rompe.min, lectura: 6 * lect.length, dialogo: 0, act: act.min, cierre: 6 };
+    base.dialogo = Math.max(6, o.dur - (base.apertura + base.rompe + base.lectura + base.act + base.cierre));
+    if (o.dur <= 30) { base.act = Math.min(base.act, 10); base.dialogo = Math.max(5, o.dur - (base.apertura + base.rompe + base.lectura + base.act + base.cierre)); }
+    let reloj = 0; const m = n => { const s = reloj; reloj += n; return s; };
+    const paso = (min, dur, titulo, ...cont) => el("div", "paso", el("div", "min", el("b", null, String(min)), "min · " + dur + "′"), el("div", null, el("h3", null, titulo), ...cont));
+    const txt = []; // versión en texto para copiar o compartir
+    const T = temaNombre(t);
+    txt.push(`*Dinámica de reunión: ${T}*`, `Duración: ${o.dur} min · Grupo ${o.grupo} · ${virtual ? "Virtual" : "Presencial"}`, "");
+    const pasos = [];
+    pasos.push(paso(m(base.apertura), base.apertura, "🔔 Apertura", el("ul", null, el("li", null, "Gongyo y daimoku juntos (cuidando una sola voz, págs. 30-31)."), el("li", null, "Bienvenida y presentación del tema: " + T + "."))));
+    txt.push(`1. Apertura (${base.apertura}′): gongyo y daimoku; bienvenida.`);
+    pasos.push(paso(m(base.rompe), base.rompe, "🤝 Rompehielo: " + rompe.nombre, el("ol", null, rompe.pasos.map(p => el("li", null, virtual ? p.replace("ovillo de lana", "turno de palabra").replace("De pie", "Pulgar arriba").replace("sentado", "pulgar abajo") : p)))));
+    txt.push(`2. Rompehielo «${rompe.nombre}» (${base.rompe}′): ${rompe.pasos.join(" ")}`);
+    pasos.push(paso(m(base.lectura), base.lectura, "📖 Lectura del folleto", el("p", "hint", "Una persona lee en voz alta; el grupo sigue el texto."), ...lect.map(l => bloqueCita(l, l.titulo))));
+    txt.push(`3. Lectura (${base.lectura}′): ` + lect.map(l => `«${l.c}» (Postura de Fe, pág. ${l.p})`).join(" / "));
+    pasos.push(paso(m(base.dialogo), base.dialogo, "💬 Diálogo", el("ul", null, preg.map(p => el("li", null, p)))));
+    txt.push(`4. Diálogo (${base.dialogo}′): ` + preg.map(p => "• " + p).join(" "));
+    const aPasos = act.pasos.map(p => virtual ? p.replace("mesas o salas virtuales", "salas virtuales").replace("hoja", "documento compartido") : p);
+    pasos.push(paso(m(base.act), base.act, "🎯 Actividad: " + act.nombre, el("ol", null, aPasos.map(p => el("li", null, p))),
+      capc.length ? el("div", "capc-lista", capc.map((q, i) => el("details", "capc-item",
+        el("summary", null, el("b", null, `${i + 1}. ${q.q}`), el("ol", { type: "A" }, shuffle([q.a, ...q.d]).map(x => el("li", null, x)))),
+        el("p", null, el("b", null, "Respuesta: "), q.a), el("p", "hint", "🪤 " + q.trampa), bloqueCita(q)))) : null,
+      ["duelo", "torre", "capciosas"].includes(act.clave) ? el("a", { class: "btn sm linea no-print", href: { duelo: "#juegos-concurso", torre: "#juegos-torre", capciosas: "#juegos-capciosas" }[act.clave], style: "margin-top:10px" }, "Abrir el juego") : null));
+    txt.push(`5. Actividad «${act.nombre}» (${base.act}′): ${aPasos.join(" ")}`);
+    capc.forEach((q, i) => txt.push(`   ${i + 1}) ${q.q} — Respuesta: ${q.a}. Trampa: ${q.trampa} (pág. ${q.p})`));
+    pasos.push(paso(m(base.cierre), base.cierre, "🌅 Determinación y cierre", el("p", null, cierre), bloqueCita(citaFinal, "Cita para cerrar")));
+    txt.push(`6. Cierre (${base.cierre}′): ${cierre} Cita: «${citaFinal.c}» (pág. ${citaFinal.p})`);
+    txt.push("", "Generado con la app de estudio «Postura de Fe».");
+    // Anexo para el PDF: las páginas del folleto que usa esta dinámica, con los fragmentos resaltados.
+    const usadas = new Map();
+    const usar = (item, etiqueta) => rango(item.p).forEach(n => {
+      const u = usadas.get(n) || { usos: new Set(), hl: [] }; u.usos.add(etiqueta);
+      if (item.hl && item.hl[String(n)]) u.hl.push(...item.hl[String(n)]); usadas.set(n, u);
+    });
+    usar({ p: "30-31" }, "Apertura: invocar con una sola voz");
+    lect.forEach(l => usar(l, "Lectura: " + l.titulo));
+    capc.forEach((q, i) => usar(q, "Pregunta capciosa " + (i + 1)));
+    usar(citaFinal, "Cita para cerrar");
+    const paginasAnexo = [...usadas.keys()].sort((a, b) => a - b);
+    const anexo = el("section", "anexo", el("h2", null, "Páginas del folleto usadas en esta dinámica"),
+      el("p", "muted", "Folleto «Postura de Fe». Los fragmentos citados aparecen resaltados."),
+      paginasAnexo.map(n => { const u = usadas.get(n);
+        return el("figure", "anexo-pag", el("div", "hoja-print", el("img", { src: `paginas/p${String(pdfDe(n)).padStart(2, "0")}.webp`, alt: "Página " + n + " del folleto", loading: "eager" }),
+          ...u.hl.map(([x, y, w, h]) => el("div", { class: "hl-print", style: `left:${x - .4}%;top:${y - .3}%;width:${w + .8}%;height:${h + .6}%` }))),
+          el("figcaption", null, el("b", null, "Pág. " + n), " · " + [...u.usos].join(" · "))); }));
+    async function descargarPDF() {
+      toast("Preparando el PDF…");
+      await Promise.all([...anexo.querySelectorAll("img")].map(i => i.decode().catch(() => {})));
+      const antes = document.title; document.title = `Dinámica ${T} (${o.dur} min)`;
+      const cerrados = [...salida.querySelectorAll("details:not([open])")]; cerrados.forEach(d => d.open = true); // respuestas visibles en el PDF
+      try { print(); } catch { toast("Usa el menú del navegador: Imprimir → Guardar como PDF"); }
+      setTimeout(() => { document.title = antes; cerrados.forEach(d => d.open = false); }, 1500);
+    }
+    const texto = txt.join("\n");
+    return el("section", "card",
+      el("div", "plan-head", el("div", null, el("p", "eyebrow", "Plan de reunión · " + o.dur + " minutos"), el("h2", null, T), el("p", "muted", `Grupo ${o.grupo} · ${{ general: "General", jovenes: "Jóvenes", nuevos: "Nuevos miembros e invitados", lideres: "Responsables" }[o.publico]} · ${virtual ? "Virtual" : "Presencial"}`)),
+        el("span", { class: "tag", "data-t": t }, "Tema " + t)),
+      el("div", "plan", pasos),
+      el("div", "row no-print",
+        el("button", { class: "btn oro", onclick: () => { salida.replaceChildren(plan(t, o)); } }, "↻ Otra variante"),
+        el("button", { class: "btn linea", onclick: async () => { try { await navigator.clipboard.writeText(texto); toast("Plan copiado"); } catch { toast("No se pudo copiar"); } } }, "Copiar texto"),
+        el("a", { class: "btn linea", href: "https://wa.me/?text=" + encodeURIComponent(texto), target: "_blank", rel: "noopener" }, "Compartir por WhatsApp"),
+        el("button", { class: "btn linea", onclick: descargarPDF }, "📄 Descargar PDF")),
+      el("p", "hint no-print", `El PDF incluye el plan y ${paginasAnexo.length} páginas del folleto con los fragmentos resaltados. En la ventana de impresión elige «Guardar como PDF».`),
+      anexo);
+  }
+}
+
+// ───────────────────────────────────────── FOLLETO
+const INDICE = [
+  ["Práctica para uno", null], ["Pasos para lograr la budeidad", 1], ["El Gohonzon", 3], ["Un espejo limpio de la vida", 3], ["Expresión del estado de vida triunfal de Nichiren", 5],
+  ["La Torre de los Tesoros", 6], ["El Gohonzon existe en la fe", 7], ["El estandarte de la propagación", 7], ["La imagen del Gohonzon", 8], ["Palabras e imagen: universalidad subjetiva", 10],
+  ["Diagrama del Gohonzon", 14], ["Nam-myoho-renge-kyo", 15], ["¿Qué significa Myoho-renge-kyo?", 17], ["¿En qué debemos pensar cuando invocamos?", 18], ["¿Qué actitud debemos tener cuando invocamos?", 20],
+  ["Gongyo", 22], ["El significado del gongyo", 26], ["Una postura de victoria", 28], ["Práctica cotidiana para el momento crucial", 33],
+  ["Práctica para los demás", null], ["Shakubuku: revelación del verdadero potencial", 37], ["La oración por el kosen-rufu", 40], ["¡Porque son bodisatvas de la tierra!", 41],
+  ["Cultivemos los tesoros del corazón", 42], ["Distintas personas con un mismo propósito", 43], ["¿Qué es la Soka Gakkai para nosotros?", 44], ["La contienda del kosen-rufu", 45],
+  ["¿Qué significa el rugido del león?", 46], ["El camino del maestro y discípulo es estricto", 47], ["¿Qué es el kosen-rufu?", 48], ["¡Yo soy Shin'ichi Yamamoto!", 49],
+  ["¿Qué es un juramento en el budismo?", 50], ["Cómo se origina el término «Soka»", 51], ["El gran león del kosen-rufu", 52], ["Actitud negligente de los líderes", 53],
+  ["En las buenas y en las malas con el mentor", 53], ["La relación de maestro y discípulo se mantiene incólume", 54], ["El Buda es la vida misma", 56], ["¿Por qué tener un maestro?", 58], ["¿Por qué funciona la relación maestro y discípulo?", 59],
+];
+function folleto(sub) {
+  app.append(banner("sendero-bambu", "Módulo IV", "El folleto completo",
+    "Como no hay un folleto impreso, aquí puedes consultar cada página, buscar cualquier palabra y abrir el PDF original."));
+  const wrap = el("div", "wrap panel"); app.append(wrap, pie());
+  const abrir = n => abrirVisor({ paginas: [n], titulo: "Folleto Postura de Fe" });
+  const q = el("input", { type: "search", placeholder: "Buscar en el folleto (p. ej. «espejo», «Toda», «juramento»)", "aria-label": "Buscar en el folleto", style: "width:100%" });
+  const res = el("ul", "res");
+  const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const textos = FOLLETO.map(t => t.replace(/\s+/g, " "));
+  const textosN = textos.map(norm);
+  let deb;
+  q.addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(buscar, 180); });
+  function buscar() {
+    const term = norm(q.value.trim()); res.replaceChildren();
+    if (term.length < 3) return;
+    let total = 0;
+    textosN.forEach((t, i) => {
+      let pos = t.indexOf(term); if (pos < 0) return;
+      const n = (t.match(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) || []).length; total += n;
+      const a = Math.max(0, pos - 70), b = Math.min(t.length, pos + term.length + 90);
+      const orig = textos[i];
+      const frag = el("span", null, (a ? "…" : "") + orig.slice(a, pos), el("mark", null, orig.slice(pos, pos + term.length)), orig.slice(pos + term.length, b) + (b < t.length ? "…" : ""));
+      res.append(el("li", null, el("button", { type: "button", onclick: () => abrir(i + 1) }, el("b", null, etiquetaPdf(i + 1) + (n > 1 ? ` (${n})` : "") + " · "), frag)));
+    });
+    if (!total) res.append(el("li", "muted", "Sin resultados."));
+  }
+  const indice = el("div", "indice", INDICE.map(([t, p]) => p == null ? el("p", "parte", t) : el("button", { type: "button", onclick: () => abrir(pdfDe(p)) }, el("span", null, t), el("span", null, "pág. " + p))));
+  const thumbs = el("div", "thumbs", Array.from({ length: TOTAL }, (_, i) => el("button", { type: "button", onclick: () => abrir(i + 1) },
+    el("img", { src: `paginas/p${String(i + 1).padStart(2, "0")}.webp`, alt: "", loading: "lazy" }), etiquetaPdf(i + 1))));
+  wrap.append(el("div", "lay2",
+    el("section", "card", el("h3", null, "Índice"), indice, ART ? null : el("a", { class: "btn linea sm", href: "folleto/postura-de-fe.pdf", target: "_blank", rel: "noopener" }, "Descargar el PDF original")),
+    el("div", { style: "display:flex;flex-direction:column;gap:18px" },
+      el("section", "card", el("h3", null, "Buscar"), q, res),
+      el("section", "card", el("h3", null, "Todas las páginas"), thumbs))));
+  const n = Number(sub); if (n >= 1 && n <= 60) abrir(pdfDe(n));
+}
+
+window.addEventListener("hashchange", router);
+router();
+})();
