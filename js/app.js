@@ -825,7 +825,7 @@ function concurso(card) {
     // Sala de espera
     const lista = el("div", "burbujas"); const cuenta = el("b", null, "0");
     const bIni = el("button", { class: "btn oro", disabled: true, onclick: () => { parar(); AUD.parar(); ronda(0); } }, "Empezar");
-    const enlace = location.origin + location.pathname + "#unirse";
+    const enlace = location.origin + location.pathname.replace(/index\.html$/, "") + "#unirse";
     card.replaceChildren(el("p", "eyebrow", "Sala abierta"), el("h2", null, "Únete desde tu celular"),
       el("div", "sala-pin", el("div", null, el("span", "muted", "Entra en"), el("b", { class: "enlace" }, enlace.replace(/^https?:\/\//, "")), el("span", "muted", "y escribe el PIN:")),
         el("div", "pin-grande", pin.slice(0, 3) + " " + pin.slice(3))),
@@ -998,8 +998,12 @@ function unirse(sub) {
   const wrap = el("div", "wrap narrow sala-jug"); app.append(wrap);
   const card = el("section", "card"); wrap.append(card);
   if (ART) { card.append(el("h2", null, "Unirse con PIN"), el("p", null, "El modo con PIN funciona en la versión publicada en Vercel.")); return; }
-  const guardado = ls.get("sala_jug", null);
-  if (guardado && (!sub || sub === guardado.pin)) return jugarSala(guardado);
+  // Solo se retoma la sala guardada si el enlace trae ese mismo PIN y es reciente; si no, se pide el PIN
+  // (así un celular nunca se queda en una sala vieja cuando quien facilita crea otra).
+  let guardado = ls.get("sala_jug", null);
+  if (guardado && (!guardado.t || Date.now() - guardado.t > 3 * 3600e3)) { ls.set("sala_jug", null); guardado = null; }
+  if (guardado && sub && sub === guardado.pin) return jugarSala(guardado);
+  if (guardado && sub && sub !== guardado.pin) { ls.set("sala_jug", null); guardado = null; }
   formulario();
 
   function formulario(msg) {
@@ -1007,7 +1011,8 @@ function unirse(sub) {
     const nomIn = el("input", { type: "text", maxlength: 24, placeholder: "Tu nombre", value: ls.get("nombre", ""), "aria-label": "Tu nombre" });
     const bOk = el("button", { class: "btn oro", type: "submit" }, "¡Entrar!");
     const f = el("form", "unirse-form", el("div", { class: "loto-sala", html: ICO.loto }), el("h2", null, "Unirse al concurso"),
-      msg ? el("p", "aviso", msg) : null, pinIn, nomIn, bOk, el("p", "hint", "El PIN aparece en la pantalla de la reunión."));
+      msg ? el("p", "aviso", msg) : null, pinIn, nomIn, bOk, el("p", "hint", "El PIN aparece en la pantalla de la reunión."),
+      guardado ? el("button", { class: "btn linea sm", type: "button", onclick: () => jugarSala(guardado) }, `Volver a mi sala (PIN ${guardado.pin})`) : null);
     f.addEventListener("submit", async ev => {
       ev.preventDefault();
       const pin = pinIn.value.replace(/\D/g, ""), nombre = nomIn.value.trim();
@@ -1016,7 +1021,7 @@ function unirse(sub) {
       bOk.disabled = true; bOk.textContent = "Entrando…";
       try {
         const r = await apiSala({ accion: "unirse", pin, nombre });
-        ls.set("nombre", nombre); const s = { pin, id: r.id, n: r.nombre }; ls.set("sala_jug", s); jugarSala(s);
+        ls.set("nombre", nombre); const s = { pin, id: r.id, n: r.nombre, t: Date.now() }; ls.set("sala_jug", s); jugarSala(s);
       } catch (e) {
         bOk.disabled = false; bOk.textContent = "¡Entrar!";
         toast({ sala: "No hay ninguna sala con ese PIN", terminada: "Ese concurso ya terminó", llena: "La sala está llena", sin_servicio: "El modo con PIN aún no está activado", red: "Sin conexión. Inténtalo de nuevo" }[e.codigo] || "No se pudo entrar");
@@ -1028,7 +1033,7 @@ function unirse(sub) {
   function jugarSala(s) {
     let vista = "", desfase = 0, respondida = -1, eleg = -1, timer = null, vivo = true, fallos = 0;
     onCleanup(() => { vivo = false; clearTimeout(timer); });
-    const salir = () => { ls.set("sala_jug", null); vivo = false; clearTimeout(timer); formulario(); };
+    const salir = () => { ls.set("sala_jug", null); guardado = null; vivo = false; clearTimeout(timer); formulario(); };
     const cab = () => el("div", "sala-cab", el("span", null, "👤 ", el("b", null, s.n)), el("span", "muted", "PIN " + s.pin));
     async function ciclo() {
       if (!vivo) return;
@@ -1039,7 +1044,7 @@ function unirse(sub) {
       if (vivo) timer = setTimeout(ciclo, vista.startsWith("pregunta") ? 900 : 1500);
     }
     function pintar(e) {
-      if (!e) { if (vista !== "nada") { vista = "nada"; ls.set("sala_jug", null); card.replaceChildren(cab(), el("h2", null, "La sala ya no existe"), el("p", null, "El concurso terminó o el PIN cambió."), el("button", { class: "btn oro", onclick: salir }, "Entrar a otra sala")); vivo = false; } return; }
+      if (!e) { vivo = false; ls.set("sala_jug", null); guardado = null; sub = ""; formulario("Esa sala ya terminó. Escribe el PIN nuevo que aparece en la pantalla."); return; }
       const clave = e.fase + ":" + (e.k ?? "");
       if (e.fase === "pregunta" && respondida === e.k) { if (vista !== clave + ":env") { vista = clave + ":env"; enviada(e); } return; }
       if (clave === vista) return; vista = clave;
