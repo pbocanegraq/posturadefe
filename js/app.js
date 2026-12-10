@@ -1285,12 +1285,7 @@ function reunionTV(wrap, sub) {
         el("div", "tv-grupos", r.grupos.map((g, i) => el("div", "tv-g eq" + (i % 4 + 1), el("b", null, g), el("span", null, "🧭 Una persona facilita el diálogo"), el("span", null, "✍️ Una persona relata la conclusión")))),
         el("p", "tv-nota", "👵🧑👦 Mezclen edades en cada grupo: la experiencia de los mayores y la mirada de los jóvenes se enriquecen mutuamente."),
         el("p", "tv-nota", `Hoy estudiaremos: «${o.titulo}» (pág. ${o.p}).`));
-      if (etapa === 1) c.append(
-        o.escena ? el("p", "tv-nota", "📍 " + o.escena) : "",
-        el("blockquote", "tv-cita", o.c), el("p", "tv-nota", "Lean por turnos, un párrafo cada persona. La frase central aparece resaltada."),
-        el("div", "tv-paginas", rango(o.p).map(n => el("div", "hoja-print", el("img", { src: `paginas/p${String(pdfDe(n)).padStart(2, "0")}.webp`, alt: "Página " + n }),
-          ...((o.hl || {})[String(n)] || []).map(([x, y, w, h]) => el("div", { class: "hl-print", style: `left:${x - .4}%;top:${y - .3}%;width:${w + .8}%;height:${h + .6}%` }))))),
-        el("button", { class: "btn linea", onclick: () => abrirVisor({ paginas: rango(o.p).map(pdfDe), hl: o.hl || {}, titulo: o.titulo }) }, "🔍 Ampliar las páginas"));
+      if (etapa === 1) c.append(lecturaTV(o));
       if (etapa === 2) c.append(el("p", "tv-nota", "Cada grupo conversa 1 minuto y responde en voz alta. Luego se descubre la respuesta del folleto."), relojTV([["Grupos conversan", 60]]),
         ...o.comprender.map(([q, a], k) => { const r2 = el("div", "tv-resp oculto", "Según el folleto: " + a);
           return el("div", "tv-preg", el("p", "tv-grande", `${k + 1}. ${q}`), el("button", { class: "btn linea no-print", onclick: e => { r2.classList.remove("oculto"); e.currentTarget.remove(); } }, "Ver la respuesta"), r2); }),
@@ -1326,6 +1321,59 @@ function reunionTV(wrap, sub) {
     }
     save(); pintar();
   }
+}
+// Lectura en el televisor: el texto transcrito del folleto, a todo lo ancho, con párrafos numerados
+// para leer por turnos, la frase central resaltada, letra ajustable (A−/A+) y modo «un párrafo a la vez».
+function lecturaTV(o) {
+  const bl = o.texto || [];
+  const caja = el("div", "tv-lectura");
+  let escala = Number(ls.get("tv_letra", 1)) || 1, modo = ls.get("tv_modo", "todo"), actual = 0;
+  const parrafos = bl.filter(b => b[0] === "p");
+  const aplicarLetra = () => { caja.style.setProperty("--tvl", escala); ls.set("tv_letra", escala); pct.textContent = Math.round(escala * 100) + "%"; };
+  const pct = el("span", "tv-pct");
+  const letra = d => () => { escala = Math.min(2.2, Math.max(.6, Math.round((escala + d) * 10) / 10)); aplicarLetra(); };
+  const texto = b => { // párrafo con el tramo de la frase central marcado
+    const [, t, , m] = b; if (!m) return [t];
+    return [t.slice(0, m[0]), el("mark", null, t.slice(m[0], m[1])), t.slice(m[1])];
+  };
+  const pp = (b, n) => el("p", { class: "tv-p" + (b[3] ? " central" : "") }, el("span", { class: "tv-num", "aria-label": "Párrafo " + n }, String(n)), el("span", null, texto(b)));
+  const bModo = el("button", { class: "btn linea sm", type: "button", onclick: () => { modo = modo === "todo" ? "uno" : "todo"; ls.set("tv_modo", modo); pintarL(); } });
+  const guia = el("p", "tv-l-nota");
+  function pintarL() {
+    caja.replaceChildren(); caja.classList.toggle("uno", modo === "uno");
+    bModo.textContent = modo === "todo" ? "▶ Un párrafo a la vez" : "☰ Ver todo el texto";
+    if (!bl.length) { caja.append(el("p", "tv-nota", "El texto de esta orientación no está disponible; usa «Ver la página original».")); return; }
+    if (modo === "todo") {
+      let n = 0;
+      caja.append(el("h3", "tv-l-tit", o.titulo), ...bl.map(b => b[0] === "h" ? el("h4", "tv-l-sub", b[1]) : b[0] === "f" ? el("p", "tv-fuente", "— " + b[1]) : pp(b, ++n)));
+      guia.textContent = "Lean por turnos, un párrafo cada persona. La frase central aparece resaltada.";
+      return;
+    }
+    actual = Math.min(actual, parrafos.length - 1);
+    const b = parrafos[actual], pos = bl.indexOf(b);
+    const sub = bl.slice(0, pos).reverse().find(x => x[0] === "h" || x[0] === "f"); // subtítulo de la sección en curso
+    const fuente = bl.slice(pos + 1).find(x => x[0] !== "p");
+    caja.append(el("h3", "tv-l-tit", o.titulo), sub && sub[0] === "h" ? el("h4", "tv-l-sub", sub[1]) : "", pp(b, actual + 1),
+      fuente && fuente[0] === "f" && bl[pos + 1] === fuente ? el("p", "tv-fuente", "— " + fuente[1]) : "",
+      el("div", "row tv-l-nav no-print",
+        el("button", { class: "btn linea", disabled: actual === 0, onclick: () => { actual--; pintarL(); } }, "← Párrafo anterior"),
+        el("span", "tv-l-cont", `Párrafo ${actual + 1} de ${parrafos.length}`),
+        el("button", { class: "btn oro", disabled: actual >= parrafos.length - 1, onclick: () => { actual++; pintarL(); } }, "Siguiente párrafo →")));
+    guia.textContent = "Cada persona lee un párrafo; quien facilita avanza con los botones o con las flechas ← → del teclado.";
+  }
+  const tecla = e => {
+    if (modo !== "uno" || !caja.isConnected || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+    if (e.key === "ArrowRight" && actual < parrafos.length - 1) { actual++; pintarL(); }
+    if (e.key === "ArrowLeft" && actual > 0) { actual--; pintarL(); }
+  };
+  document.addEventListener("keydown", tecla); onCleanup(() => document.removeEventListener("keydown", tecla));
+  const barra = el("div", "row tv-l-barra no-print",
+    el("div", "tv-letra", el("button", { class: "btn linea sm", type: "button", "aria-label": "Letra más pequeña", onclick: letra(-.1) }, "A−"), pct,
+      el("button", { class: "btn linea sm", type: "button", "aria-label": "Letra más grande", onclick: letra(.1) }, "A+")),
+    bModo,
+    el("button", { class: "btn linea sm", type: "button", onclick: () => abrirVisor({ paginas: rango(o.p).map(pdfDe), hl: o.hl || {}, titulo: o.titulo }) }, "📄 Ver la página original"));
+  aplicarLetra(); pintarL();
+  return el("div", "tv-leer", o.escena ? el("p", "tv-nota", "📍 " + o.escena) : "", barra, guia, caja);
 }
 // Reloj grande con fases (por ejemplo 1′ en silencio, 3′ en parejas, 5′ en grupo).
 function relojTV(fases) {
