@@ -76,6 +76,16 @@ const AUD = (() => { // sonidos sintetizados (sin archivos): se pueden apagar
   };
 })();
 
+// ───────────────────────────────────────── código QR (librería qrcode-generator, MIT, en js/qrcode.js)
+function codigoQR(texto, pie) {
+  if (typeof qrcode !== "function") return "";
+  const q = qrcode(0, "M"); q.addData(texto); q.make();
+  const n = q.getModuleCount(), m = 2; let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + m} ${y + m}h1v1h-1z`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" role="img" aria-label="Código QR para unirse"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#0F1330"/></svg>`;
+  return el("figure", "qr", el("div", { class: "qr-img", html: svg }), pie ? el("figcaption", null, pie) : "");
+}
+
 // ───────────────────────────────────────── visor de páginas (con el fragmento resaltado)
 // item.hl = { "<pág impresa>": [[x,y,w,h] en %] }
 function pdfDe(impresa) { return impresa + DES; }
@@ -829,7 +839,8 @@ function concurso(card) {
     const enlace = location.origin + location.pathname.replace(/index\.html$/, "") + "#unirse";
     card.replaceChildren(el("p", "eyebrow", "Sala abierta"), el("h2", null, "Únete desde tu celular"),
       el("div", "sala-pin", el("div", null, el("span", "muted", "Entra en"), el("b", { class: "enlace" }, enlace.replace(/^https?:\/\//, "")), el("span", "muted", "y escribe el PIN:")),
-        el("div", "pin-grande", pin.slice(0, 3) + " " + pin.slice(3))),
+        el("div", "pin-grande", pin.slice(0, 3) + " " + pin.slice(3)),
+        codigoQR(enlace + "-" + pin, "o escanea con la cámara")),
       el("p", null, cuenta, " participantes conectados"), lista, el("div", "row", bIni, botonSonido()));
     AUD.musica();
     const panel = async () => {
