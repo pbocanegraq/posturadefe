@@ -1567,9 +1567,9 @@ function folleto(sub) {
   wrap.append(el("div", "lay2",
     el("section", "card", el("h3", null, "Índice"), indice, ART ? null : el("a", { class: "btn linea sm", href: "folleto/postura-de-fe.pdf", target: "_blank", rel: "noopener" }, "Descargar el PDF original")),
     el("div", { style: "display:flex;flex-direction:column;gap:18px" },
-      audiosGongyo(),
       el("section", "card", el("h3", null, "Buscar"), q, res),
-      el("section", "card", el("h3", null, "Todas las páginas"), thumbs))));
+      el("section", "card", el("h3", null, "Todas las páginas"), thumbs),
+      audiosGongyo())));
   if (sub === "audios") requestAnimationFrame(() => document.getElementById("audios-gongyo")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   const n = Number(sub); if (n >= 1 && n <= 60) abrir(pdfDe(n));
 }
