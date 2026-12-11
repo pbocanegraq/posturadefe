@@ -1539,6 +1539,12 @@ ACTIVIDADES = [
                 "Lean la orientación en voz alta y respondan las preguntas de comprensión.",
                 "Analicen con «pensar, en parejas, compartir» y lleguen a una conclusión colectiva.",
                 "Cada persona escribe su determinación en su diario (app → Senderos de oro)."]),
+    dict(clave="gongyo", nombre="Practiquemos el gongyo con audio", min=15, grupo="pequeño",
+         pasos=["Repartan el texto del gongyo (o ábranlo en el libro de liturgia). Quien facilita explica en una frase qué significan los capítulos Hoben y Juryo (págs. 22-27).",
+                "Escuchen la versión lenta (abajo) una vez en silencio, siguiendo el texto con el dedo.",
+                "Recítenla juntos sobre el audio, frase por frase. Quien tenga más experiencia se sienta junto a quien empieza.",
+                "Pasen a la versión rápida y recítenla al unísono, cuidando que suene como una sola voz.",
+                "Cada persona dice en una frase qué le resultó más fácil o más difícil, y se propone practicar unos minutos cada día con el audio."]),
 ]
 
 CIERRES = [
