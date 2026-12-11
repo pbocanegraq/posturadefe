@@ -699,3 +699,5 @@ body.modo-sala{background:var(--bg) linear-gradient(180deg,var(--noche) 0,var(--
 .audio iframe{width:100%;height:166px;border:0;border-radius:10px;background:#fff}
 .audio .btn{align-self:flex-start}
 .visor .nota .nota-audio{color:var(--oro-claro);font-weight:700;text-decoration:underline}
+.solo-print{display:none}
+@media print{.solo-print{display:block;font-size:11px;word-break:break-all}.audio{break-inside:avoid}}

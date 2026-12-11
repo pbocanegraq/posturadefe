@@ -1463,9 +1463,15 @@ function dinamicas() {
       capc.length ? el("div", "capc-lista", capc.map((q, i) => el("details", "capc-item",
         el("summary", null, el("b", null, `${i + 1}. ${q.q}`), el("ol", { type: "A" }, shuffle([q.a, ...q.d]).map(x => el("li", null, x)))),
         el("p", null, el("b", null, "Respuesta: "), q.a), el("p", "hint", "🪤 " + q.trampa), bloqueCita(q)))) : null,
+      act.clave === "gongyo" ? el("div", "audios", AUDIOS_GONGYO.map(([tt, d, url]) => el("div", "audio",
+        el("b", null, tt), el("span", "muted", d),
+        el("iframe", { class: "no-print", title: tt.slice(2), loading: "lazy", allow: "autoplay", src: "https://w.soundcloud.com/player/?url=" + encodeURIComponent(url) + "&color=%23e2a93b&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&visual=false" }),
+        el("a", { class: "btn linea sm", href: url, target: "_blank", rel: "noopener" }, "Abrir en SoundCloud ↗"), el("span", "solo-print", url)))) : null,
+      virtual && act.clave === "gongyo" ? el("p", "hint", "En reunión virtual, quien facilita comparte el audio de su pantalla (con «compartir sonido») y los demás recitan con el micrófono apagado.") : null,
       ["duelo", "torre", "capciosas", "senderos"].includes(act.clave) ? el("a", { class: "btn sm linea no-print", href: { duelo: "#juegos-concurso", torre: "#juegos-torre", capciosas: "#juegos-capciosas", senderos: "#senderos-circulo" }[act.clave], style: "margin-top:10px" }, "Abrir el juego") : null));
     txt.push(`5. Actividad «${act.nombre}» (${base.act}′): ${aPasos.join(" ")}`);
     capc.forEach((q, i) => txt.push(`   ${i + 1}) ${q.q} — Respuesta: ${q.a}. Trampa: ${q.trampa} (pág. ${q.p})`));
+    if (act.clave === "gongyo") AUDIOS_GONGYO.forEach(([tt, , url]) => txt.push(`   ${tt.slice(2)}: ${url}`));
     pasos.push(paso(m(base.cierre), base.cierre, "🌅 Determinación y cierre", el("p", null, cierre), bloqueCita(citaFinal, "Cita para cerrar")));
     txt.push(`6. Cierre (${base.cierre}′): ${cierre} Cita: «${citaFinal.c}» (pág. ${citaFinal.p})`);
     txt.push("", "Generado con la app de estudio «Postura de Fe».");
@@ -1478,6 +1484,7 @@ function dinamicas() {
     usar({ p: "30-31" }, "Apertura: invocar con una sola voz");
     lect.forEach(l => usar(l, "Lectura: " + l.titulo));
     capc.forEach((q, i) => usar(q, "Pregunta capciosa " + (i + 1)));
+    if (act.clave === "gongyo") usar({ p: "22-27" }, "Actividad: significado del gongyo");
     usar(citaFinal, "Cita para cerrar");
     const paginasAnexo = [...usadas.keys()].sort((a, b) => a - b);
     const anexo = el("section", "anexo", el("h2", null, "Páginas del folleto usadas en esta dinámica"),
