@@ -119,6 +119,7 @@ function abrirVisor({ paginas, hl = {}, titulo = "Folleto Postura de Fe", inicio
     });
     nota.textContent = rects ? "El fragmento que respalda la respuesta está resaltado en dorado."
       : n === 14 + DES ? "El diagrama se entiende como un todo: cada número del esquema corresponde a su explicación en español en las columnas. Usa ⤢ para ampliar." : "";
+    if (imp >= 22 && imp <= 27) nota.append(nota.textContent ? " " : "", el("a", { href: "#folleto-audios", class: "nota-audio", onclick: () => cerrar() }, "🎧 Audios para practicar el gongyo (lento y rápido)"));
     bPdf.href = `folleto/postura-de-fe.pdf#page=${n}`;
     bPrev.disabled = n <= 1; bNext.disabled = n >= TOTAL;
     tabs.replaceChildren(...(paginas.length > 1 ? paginas.map((p, i) => el("button", { "aria-pressed": String(lista[idx] === p), onclick: () => { lista = paginas.slice(); idx = i; pintar(); } }, etiquetaPdf(p))) : []));
@@ -1520,6 +1521,20 @@ const INDICE = [
   ["¿Qué es un juramento en el budismo?", 50], ["Cómo se origina el término «Soka»", 51], ["El gran león del kosen-rufu", 52], ["Actitud negligente de los líderes", 53],
   ["En las buenas y en las malas con el mentor", 53], ["La relación de maestro y discípulo se mantiene incólume", 54], ["El Buda es la vida misma", 56], ["¿Por qué tener un maestro?", 58], ["¿Por qué funciona la relación maestro y discípulo?", 59],
 ];
+// Audios para practicar el gongyo (SoundCloud, set «Práctica budista» de Difusión Total Ikeda)
+const AUDIOS_GONGYO = [
+  ["🐢 Gongyo lento", "Para aprender la pronunciación y el ritmo, frase por frase.", "https://soundcloud.com/difusion-total-ikeda/gongyo-lento-sgi"],
+  ["⚡ Gongyo rápido", "Para practicar al ritmo habitual de la recitación.", "https://soundcloud.com/difusion-total-ikeda/practica-de-gongyo-para-principiantes-version-rapida"],
+];
+function audiosGongyo() {
+  return el("section", { class: "card audios-gongyo", id: "audios-gongyo" },
+    el("p", "eyebrow", "Para principiantes"), el("h3", null, "🎧 Practica el gongyo"),
+    el("p", "muted", "Recita junto con el audio. Empieza con la versión lenta y, cuando te sientas seguro, pasa a la rápida. El texto y su significado están en las págs. 22-27."),
+    el("div", "audios", AUDIOS_GONGYO.map(([t, d, url]) => el("div", "audio",
+      el("b", null, t), el("span", "muted", d),
+      el("iframe", { title: t.slice(2), loading: "lazy", allow: "autoplay", src: "https://w.soundcloud.com/player/?url=" + encodeURIComponent(url) + "&color=%23e2a93b&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&visual=false" }),
+      el("a", { class: "btn linea sm", href: url, target: "_blank", rel: "noopener" }, "Abrir en SoundCloud ↗")))));
+}
 function folleto(sub) {
   app.append(banner("sendero-bambu", "Módulo IV", "El folleto completo",
     "Como no hay un folleto impreso, aquí puedes consultar cada página, buscar cualquier palabra y abrir el PDF original."));
@@ -1552,8 +1567,10 @@ function folleto(sub) {
   wrap.append(el("div", "lay2",
     el("section", "card", el("h3", null, "Índice"), indice, ART ? null : el("a", { class: "btn linea sm", href: "folleto/postura-de-fe.pdf", target: "_blank", rel: "noopener" }, "Descargar el PDF original")),
     el("div", { style: "display:flex;flex-direction:column;gap:18px" },
+      audiosGongyo(),
       el("section", "card", el("h3", null, "Buscar"), q, res),
       el("section", "card", el("h3", null, "Todas las páginas"), thumbs))));
+  if (sub === "audios") requestAnimationFrame(() => document.getElementById("audios-gongyo")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   const n = Number(sub); if (n >= 1 && n <= 60) abrir(pdfDe(n));
 }
 
