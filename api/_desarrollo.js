@@ -205,5 +205,205 @@ export const DEV = [
   ],
   "c": "-Fundamentalmente, el mentor existe para hacer surgir el potencial que todos poseemos.",
   "p": "58-60"
+ },
+ {
+  "ref": "PF-D18",
+  "q": "¿Por qué crees que el folleto incluye tanto la práctica para uno como la práctica para los demás entre los pasos hacia la budeidad?",
+  "claves": [
+   "La práctica para uno: entonar abundante daimoku y hacer gongyo mañana y tarde",
+   "La práctica para los demás: hablar de la filosofía de Nichiren con quienes sufren y guiarlos",
+   "Ser ejemplo con la conducta y las acciones diarias",
+   "Ambas prácticas se complementan, junto con la fe y el estudio"
+  ],
+  "c": "2. Realizar la práctica para uno a. Entonar abundante daimoku b. Hacer el gongyo mañana y tarde 3. Realizar la práctica para los demás",
+  "p": "1"
+ },
+ {
+  "ref": "PF-D19",
+  "q": "Compara la práctica de «observar la mente» de T'ient'ai con la práctica que estableció Nichiren.",
+  "claves": [
+   "T'ient'ai reconocía el potencial de Budeidad en todas las personas",
+   "Su práctica era demasiado difícil en medio de la vida cotidiana; solo la lograban quienes vivían en reclusión",
+   "Nichiren estableció invocar Nam-myoho-renge-kyo para despertar directamente la naturaleza iluminada de cualquier ser humano",
+   "La iluminación abarca la totalidad del ser mental, espiritual y físico, y el comportamiento"
+  ],
+  "c": "La filosofía de T’ient’ai reconocía el potencial de Budeidad en todas las personas. Pero su práctica era demasiado difícil de realizar en medio de los problemas de la vida cotidiana.",
+  "p": "3-4"
+ },
+ {
+  "ref": "PF-D20",
+  "q": "¿Por qué se dice que el Gohonzon es la expresión del estado de vida triunfal de Nichiren?",
+  "claves": [
+   "Desde la niñez quiso librar al mundo del sufrimiento",
+   "Superó duras persecuciones, incluso atentados contra su vida",
+   "Después de Tatsunokuchi (1271) comenzó a inscribir el Gohonzon",
+   "Quiso dejar una expresión física de su estado de vida para que los discípulos del futuro hicieran surgir el mismo estado"
+  ],
+  "c": "Nichiren salió triunfante de la opresión religiosa y secular más encarnizada y decidió dejar una expresión física de su estado de vida",
+  "p": "5"
+ },
+ {
+  "ref": "PF-D21",
+  "q": "Explica la relación entre la veneración de las estupas en el budismo Mahayana y el diseño del Gohonzon.",
+  "claves": [
+   "El Mahayana surgió hacia el siglo I y destacaba el altruismo y el papel de los laicos",
+   "Las estupas se construyeron para las reliquias de Shakyamuni, sobre todo en el reinado de Ashoka",
+   "El Daishonin usó la torre de los tesoros del Sutra del loto como tema gráfico principal del Gohonzon",
+   "Algunos rituales (campana, flores, incienso) recuerdan la veneración de las estupas"
+  ],
+  "c": "El Daishonin utilizó la estupa o “torre de los tesoros” del Sutra del Loto como el principal tema gráfico para escribir el Gohonzon.",
+  "p": "8-9"
+ },
+ {
+  "ref": "PF-D22",
+  "q": "¿Cómo muestra el Gohonzon que los Diez Mundos pueden cumplir funciones positivas? Da un ejemplo.",
+  "claves": [
+   "Las inscripciones a ambos lados representan los Diez Mundos",
+   "Enraizados en la Ley de Nam-myoho-renge-kyo, exhiben sus funciones más positivas",
+   "Ejemplo: el sufrimiento del estado de infierno se transforma en fuente de poder y esperanza mediante la oración"
+  ],
+  "c": "a través de nuestra oración al Gohonzon, podemos transformar nuestro intenso sufrimiento y desesperación por una fuente de poder y esperanza",
+  "p": "9"
+ },
+ {
+  "ref": "PF-D23",
+  "q": "Explica la analogía de la luna de Richter y qué dice sobre el Gohonzon.",
+  "claves": [
+   "La poesía es como la luna que sigue a cada viajero por separado",
+   "Al mismo tiempo traza su arco alrededor de toda la tierra",
+   "El Gohonzon ilumina la budeidad de cada practicante y a la vez la ven todos: es subjetivo y universal"
+  ],
+  "c": "El Gohonzon ilumina la existencia de la budeidad en cada practicante, al mismo tiempo, que la ven todos.",
+  "p": "12"
+ },
+ {
+  "ref": "PF-D24",
+  "q": "¿Cómo llegó a formarse la frase Nam-myoho-renge-kyo a partir del título del Sutra del loto?",
+  "claves": [
+   "El título en sánscrito es Saddharma-pundarika-sutra",
+   "Kumarajiva lo tradujo al chino como Miao-fa-lien-hua-ching; en japonés se pronuncia Myoho-renge-kyo",
+   "Para Nichiren era la Ley en el núcleo del sutra",
+   "Añadió Nam y estableció la invocación como práctica común para estar en armonía con esa ley"
+  ],
+  "c": "Añadió Nam a Myoho-renge-kyo y estableció la invocación de Nam-myoho-renge-kyo como la práctica común para estar en armonía con esta ley",
+  "p": "15-16"
+ },
+ {
+  "ref": "PF-D25",
+  "q": "Según el folleto, ¿en qué debemos pensar cuando invocamos?",
+  "claves": [
+   "Lo más importante es la acción y aplicar la práctica a los problemas diarios",
+   "Lo importante es la fe o «el corazón»: intención y determinación",
+   "Convicción en nuestro potencial ilimitado y el de los demás",
+   "Determinación de hacer surgir nuestra felicidad y la de los demás"
+  ],
+  "c": "Nichiren Daishonin dice que al invocar, lo importante es la fe, o «el corazón»—es decir, nuestra intención y determinación",
+  "p": "18-19"
+ },
+ {
+  "ref": "PF-D26",
+  "q": "¿Por qué el presidente Ikeda llama al lugar del gongyo «el trono de la verdadera igualdad humana»?",
+  "claves": [
+   "El Ongi Kuden dice que no hay distinciones entre quienes entonan Nam-myoho-renge-kyo",
+   "Allí todos pueden superar las diferencias profesionales, de edad y raza",
+   "Ahí se encuentra la fuente del budismo del Daishonin"
+  ],
+  "c": "es el trono de la verdadera igualdad humana. Allí donde todos por igual, pueden superar las diferencias profesionales, de edad y raza",
+  "p": "22-23"
+ },
+ {
+  "ref": "PF-D27",
+  "q": "¿Por qué se dice que el gongyo es una disciplina y qué consejo práctico da el folleto sobre el altar?",
+  "claves": [
+   "Habrá momentos sin deseos de hacerlo o de cansancio",
+   "Toda práctica disciplinada requiere dedicación; el gongyo capacita la vida",
+   "Mantener limpio el lugar del Gohonzon",
+   "Ese esfuerzo conduce a purificar y perfeccionar la propia vida"
+  ],
+  "c": "Mantenga el lugar en donde se encuentra entronizado su Gohonzon limpio: este esfuerzo lo conducirá a purificar y a perfeccionar su propia vida.",
+  "p": "25"
+ },
+ {
+  "ref": "PF-D28",
+  "q": "Explica el pasaje de «La apertura de los ojos» que Shin'ichi citó en Matsusaka y cómo lo interpretó.",
+  "claves": [
+   "Aunque enfrentemos dificultades, si no albergamos dudas manifestaremos la Budeidad naturalmente",
+   "«Mis discípulos y yo» expresa la unidad de maestro y discípulo",
+   "«Toda clase de dificultades»: persecuciones, reveses y obstáculos",
+   "Pase lo que pase, no dudar del Gohonzon y entonar abundante daimoku"
+  ],
+  "c": "Las palabras ‘mis discípulos y yo’ expresan el profundo espíritu de la unidad de maestro y discípulo.",
+  "p": "33-34"
+ },
+ {
+  "ref": "PF-D29",
+  "q": "¿Qué enseña el bodhisattva Jamás Despreciar sobre el shakubuku?",
+  "claves": [
+   "Se inclinaba ante todos porque poseían la naturaleza de Buda",
+   "Al principio recibió burlas y agresiones",
+   "Refutaba la visión limitada que las personas tenían de sí mismas"
+  ],
+  "c": "lo que el bodhisattva Jamás Despreciar estaba refutando esencialmente era la visión limitada que las personas que encontraba tenían de sí mismas.",
+  "p": "38"
+ },
+ {
+  "ref": "PF-D30",
+  "q": "Según Shin'ichi, ¿cómo se relacionan el karma y la identidad de Bodisatvas de la Tierra?",
+  "claves": [
+   "Originalmente somos Bodisatvas de la Tierra, sea cual fuere nuestro karma",
+   "Asumimos voluntariamente nuestro karma para nacer en esta época y trabajar por el kosen-rufu",
+   "Al despertar a la misión del kosen-rufu se manifiesta ese estado de vida",
+   "Un buda jamás es derrotado por el infortunio: así cambiamos el karma"
+  ],
+  "c": "De hecho, asumimos voluntariamente nuestro karma para poder nacer en esta época malvada y trabajar por el kosen-rufu.",
+  "p": "41"
+ },
+ {
+  "ref": "PF-D31",
+  "q": "¿Qué significa «distintas personas con un mismo propósito» y qué es la Soka Gakkai para nosotros?",
+  "claves": [
+   "Propósito: apoyar, proteger y asegurar el avance de la Soka Gakkai y proteger a los compañeros",
+   "Quienes se dejan llevar por el egoísmo dejan de integrarla",
+   "La Soka Gakkai permite a cada individuo manifestar su pleno potencial y personalidad",
+   "No somos meras piezas: la Soka Gakkai existe en nosotros"
+  ],
+  "c": "No somos meras piezas de la organización; cada uno de nosotros posee dentro de sí a la Soka Gakkai",
+  "p": "43-44"
+ },
+ {
+  "ref": "PF-D32",
+  "q": "Según Shin'ichi, ¿qué significa ser un discípulo genuino?",
+  "claves": [
+   "Dedicarse de todo corazón al mentor y protegerlo",
+   "Hacer realidad todas sus metas, incluso lo dicho medio en broma",
+   "Lo que cuenta son las acciones, no las palabras",
+   "El mentor es un modelo para toda la vida"
+  ],
+  "c": "No confío en las personas que son sólo palabras. Lo que cuenta son las acciones.",
+  "p": "47"
+ },
+ {
+  "ref": "PF-D33",
+  "q": "Explica qué es el kosen-rufu según la respuesta de Shin'ichi en la Universidad de Meiji.",
+  "claves": [
+   "Un movimiento holístico de transformación basado en la revolución humana de cada individuo",
+   "Incorporar la misericordia y el respeto por la vida en el gobierno, la economía, la educación y el arte",
+   "Introducir a un solo individuo en el budismo es el camino más seguro para una revolución no violenta",
+   "Atraer a las personas mostrando resultados y ganando su confianza"
+  ],
+  "c": "El Kosen Rufu es un movimiento holístico de transformación basado en la revolución humana de cada individuo.",
+  "p": "48"
+ },
+ {
+  "ref": "PF-D34",
+  "q": "Narra el encuentro de Shin'ichi y Toda en el aeropuerto Haneda. ¿Qué nos enseña sobre maestro y discípulo?",
+  "claves": [
+   "Shin'ichi iba a presentarse en Osaka tras luchar en Yubari",
+   "Toda le dijo que enfrentara la gran dificultad",
+   "Le pidió «¡Por favor, no mueras!» y prometió interponerse si peligraba su vida",
+   "Shin'ichi decidió jamás ser derrotado y respondió: «Dígales que ha llegado la aurora»"
+  ],
+  "c": "No importa cuán grandes sean los obstáculos que tenga que enfrentar, luchare tenazmente y jamás seré derrotado.",
+  "p": "54-55"
  }
 ];
