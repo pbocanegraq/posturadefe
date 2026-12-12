@@ -701,3 +701,4 @@ body.modo-sala{background:var(--bg) linear-gradient(180deg,var(--noche) 0,var(--
 .visor .nota .nota-audio{color:var(--oro-claro);font-weight:700;text-decoration:underline}
 .solo-print{display:none}
 @media print{.solo-print{display:block;font-size:11px;word-break:break-all}.audio{break-inside:avoid}}
+.credito{grid-column:1/-1;margin:10px 2px 0;font-size:.82rem;color:var(--muted,#8a8a99);opacity:.75;font-style:italic}
