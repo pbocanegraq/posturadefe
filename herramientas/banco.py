@@ -1553,3 +1553,18 @@ CIERRES = [
     "Quien facilita lee la cita final y el grupo elige una acción común para la próxima reunión.",
     "Cada uno nombra a una persona a quien le hablará del budismo o a quien alentará esta semana.",
 ]
+
+# ─────────────────────────────────────────────────────────────── AMPLIACIÓN (diciembre 2026)
+# Preguntas nuevas en herramientas/banco_ampliado.py; se agregan al final para no cambiar las referencias.
+import banco_ampliado as _amp  # noqa: E402
+SEL += _amp.SEL
+DEV += getattr(_amp, "DEV", [])
+VF += getattr(_amp, "VF", [])
+CAPCIOSAS += getattr(_amp, "CAPCIOSAS", [])
+CITAS += getattr(_amp, "CITAS", [])
+PAREJAS += getattr(_amp, "PAREJAS", [])
+if getattr(_amp, "CRONO", None):
+    CRONO = _amp.CRONO
+for _t, _d in getattr(_amp, "DIN", {}).items():
+    DIN_TEMAS[_t]["lecturas"] += _d.get("lecturas", [])
+    DIN_TEMAS[_t]["preguntas"] += _d.get("preguntas", [])
