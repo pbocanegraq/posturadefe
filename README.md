@@ -2,6 +2,8 @@
 
 Herramienta de estudio del folleto **«Postura de Fe»** del Departamento de Estudio de la Soka Gakkai Internacional de Panamá. Sirve para refrescar, una y otra vez, los conceptos que son la base del budismo de Nichiren Daishonin.
 
+Contribución de **Paulino Bocanegra Quesada**, miembro de la SGI de Panamá.
+
 Todo el contenido sale únicamente del folleto (`folleto/postura-de-fe.pdf`).
 
 ## Qué tiene
