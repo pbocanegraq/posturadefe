@@ -1466,12 +1466,12 @@ function dinamicas() {
       act.clave === "gongyo" ? el("div", "audios", AUDIOS_GONGYO.map(([tt, d, url]) => el("div", "audio",
         el("b", null, tt), el("span", "muted", d),
         el("iframe", { class: "no-print", title: tt.slice(2), loading: "lazy", allow: "autoplay", src: "https://w.soundcloud.com/player/?url=" + encodeURIComponent(url) + "&color=%23e2a93b&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&visual=false" }),
-        el("a", { class: "btn linea sm", href: url, target: "_blank", rel: "noopener" }, "Abrir en SoundCloud ↗"), el("span", "solo-print", url)))) : null,
+        el("a", { class: "btn linea sm", href: url, target: "_blank", rel: "noopener" }, "Abrir en SoundCloud ↗"), el("span", "solo-print", url))), el("p", "credito", CREDITO_AUDIOS)) : null,
       virtual && act.clave === "gongyo" ? el("p", "hint", "En reunión virtual, quien facilita comparte el audio de su pantalla (con «compartir sonido») y los demás recitan con el micrófono apagado.") : null,
       ["duelo", "torre", "capciosas", "senderos"].includes(act.clave) ? el("a", { class: "btn sm linea no-print", href: { duelo: "#juegos-concurso", torre: "#juegos-torre", capciosas: "#juegos-capciosas", senderos: "#senderos-circulo" }[act.clave], style: "margin-top:10px" }, "Abrir el juego") : null));
     txt.push(`5. Actividad «${act.nombre}» (${base.act}′): ${aPasos.join(" ")}`);
     capc.forEach((q, i) => txt.push(`   ${i + 1}) ${q.q} — Respuesta: ${q.a}. Trampa: ${q.trampa} (pág. ${q.p})`));
-    if (act.clave === "gongyo") AUDIOS_GONGYO.forEach(([tt, , url]) => txt.push(`   ${tt.slice(2)}: ${url}`));
+    if (act.clave === "gongyo") AUDIOS_GONGYO.forEach(([tt, , url]) => txt.push(`   ${tt.slice(2)}: ${url}`)) || txt.push(`   (${CREDITO_AUDIOS})`);
     pasos.push(paso(m(base.cierre), base.cierre, "🌅 Determinación y cierre", el("p", null, cierre), bloqueCita(citaFinal, "Cita para cerrar")));
     txt.push(`6. Cierre (${base.cierre}′): ${cierre} Cita: «${citaFinal.c}» (pág. ${citaFinal.p})`);
     txt.push("", "Generado con la app de estudio «Postura de Fe».");
@@ -1533,6 +1533,7 @@ const AUDIOS_GONGYO = [
   ["🐢 Gongyo lento", "Para aprender la pronunciación y el ritmo, frase por frase.", "https://soundcloud.com/difusion-total-ikeda/gongyo-lento-sgi"],
   ["⚡ Gongyo rápido", "Para practicar al ritmo habitual de la recitación.", "https://soundcloud.com/difusion-total-ikeda/practica-de-gongyo-para-principiantes-version-rapida"],
 ];
+const CREDITO_AUDIOS = "Contribución de Chikako Sawada, miembro de la SGIP";
 function audiosGongyo() {
   return el("section", { class: "card audios-gongyo", id: "audios-gongyo" },
     el("p", "eyebrow", "Para principiantes"), el("h3", null, "🎧 Practica el gongyo"),
@@ -1540,7 +1541,8 @@ function audiosGongyo() {
     el("div", "audios", AUDIOS_GONGYO.map(([t, d, url]) => el("div", "audio",
       el("b", null, t), el("span", "muted", d),
       el("iframe", { title: t.slice(2), loading: "lazy", allow: "autoplay", src: "https://w.soundcloud.com/player/?url=" + encodeURIComponent(url) + "&color=%23e2a93b&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&visual=false" }),
-      el("a", { class: "btn linea sm", href: url, target: "_blank", rel: "noopener" }, "Abrir en SoundCloud ↗")))));
+      el("a", { class: "btn linea sm", href: url, target: "_blank", rel: "noopener" }, "Abrir en SoundCloud ↗")))),
+    el("p", "credito", CREDITO_AUDIOS));
 }
 function folleto(sub) {
   app.append(banner("sendero-bambu", "Módulo IV", "El folleto completo",
