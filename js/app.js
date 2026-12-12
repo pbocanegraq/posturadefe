@@ -198,7 +198,7 @@ function inicio() {
       el("p", "org", "Departamento de Estudio · Soka Gakkai Internacional de Panamá"),
       el("h1", { html: "Postura <em>de</em> Fe" }),
       el("p", "lema", "Las bases de la fe en el budismo de Nichiren Daishonin"),
-      el("p", { class: "autor", html: "Una herramienta para refrescar, una y otra vez, los conceptos que son la base de nuestra práctica. Contribución de <b>Paulino Bocanegra Quesada</b>, miembro de la Soka Gakkai de Panamá." }),
+      el("p", { class: "autor", html: "Una herramienta para refrescar, una y otra vez, los conceptos que son la base de nuestra práctica." }),
       el("div", "cta",
         el("a", { class: "btn oro", href: "#simulacro" }, "Comenzar la simulación"),
         el("a", { class: "btn claro", href: "#juegos" }, "Jugar y aprender")),
@@ -275,8 +275,7 @@ function citaDelDia() {
 }
 function pie() {
   return el("footer", "pie", el("div", "wrap",
-    el("p", { html: "Basado únicamente en el folleto <b>«Postura de Fe»</b> del Departamento de Estudio de la SGI de Panamá." }),
-    el("p", { html: "Contribución de <b>Paulino Bocanegra Quesada</b>, miembro de la SGIP · Desarrollado con Claude." })));
+    el("p", { html: "Basado únicamente en el folleto <b>«Postura de Fe»</b> del Departamento de Estudio de la SGI de Panamá." })));
 }
 
 // ───────────────────────────────────────── SIMULACIÓN
