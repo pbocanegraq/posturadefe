@@ -276,7 +276,8 @@ function citaDelDia() {
 function pie() {
   return el("footer", "pie", el("div", "wrap",
     el("p", { html: "Basado únicamente en el folleto <b>«Postura de Fe»</b> del Departamento de Estudio de la SGI de Panamá." }),
-    el("p", { html: "Contribución de <b>Paulino Bocanegra Quesada</b>, miembro de la SGIP · Desarrollado con Claude." })));
+    el("p", { html: "Contribución de <b>Paulino Bocanegra Quesada</b>, miembro de la SGIP y uno de los miles de sucesores de Daisaku Ikeda." }),
+    el("p", null, "Desarrollado con Claude Opus")));
 }
 
 // ───────────────────────────────────────── SIMULACIÓN
