@@ -200,7 +200,7 @@ function inicio() {
       el("p", "lema", "Las bases de la fe en el budismo de Nichiren Daishonin"),
       el("p", { class: "autor", html: "Una herramienta para refrescar, una y otra vez, los conceptos que son la base de nuestra práctica. Contribución de <b>Paulino Bocanegra Quesada</b>, miembro de la Soka Gakkai de Panamá." }),
       el("div", "cta",
-        el("a", { class: "btn oro", href: "#simulacro" }, "Comenzar el simulacro"),
+        el("a", { class: "btn oro", href: "#simulacro" }, "Comenzar la simulación"),
         el("a", { class: "btn claro", href: "#juegos" }, "Jugar y aprender")),
       el("div", "chips",
         el("div", "chip-stat", el("b", null, String(nTot)), el("span", null, "preguntas y retos")),
@@ -209,7 +209,7 @@ function inicio() {
         el("div", "chip-stat", el("b", null, "60"), el("span", null, "páginas consultables")))));
 
   const mods = [
-    ["simulacro", "nichiren-escribiendo", "I", "Simulacro", `${nSel} preguntas de selección y ${B.dev.length} de desarrollo. Cada respuesta muestra el fragmento y la página del folleto.`],
+    ["simulacro", "nichiren-escribiendo", "I", "Simulación", `${nSel} preguntas de selección y ${B.dev.length} de desarrollo. Cada respuesta muestra el fragmento y la página del folleto.`],
     ["juegos", "toda-alegria", "II", "Juegos", "Concurso en vivo para la reunión, relámpago, la Torre de los Tesoros, parejas, citas y cronología."],
     ["senderos", "ikeda-escribiendo", "★", "Senderos de oro", "Las orientaciones de La nueva revolución humana (págs. 40-60): leer, comprender, analizar y aplicar, con tu diario de estudio."],
     ["dinamicas", "ikeda-mundial", "III", "Dinámicas", "Genera en segundos el plan de una reunión: lectura, diálogo, actividad y determinación."],
@@ -279,9 +279,9 @@ function pie() {
     el("p", { html: "Contribución de <b>Paulino Bocanegra Quesada</b>, miembro de la SGIP · Desarrollado con Claude." })));
 }
 
-// ───────────────────────────────────────── SIMULACRO
+// ───────────────────────────────────────── SIMULACIÓN
 function simulacro(temaInicial) {
-  app.append(banner("nichiren-escribiendo", "Módulo I", "Simulacro de preguntas",
+  app.append(banner("nichiren-escribiendo", "Módulo I", "Simulación de preguntas",
     "Pon a prueba lo que sabes del folleto. Al revisar cada respuesta verás el fragmento que la respalda y podrás abrir la página completa."));
   const wrap = el("div", "wrap narrow panel"); app.append(wrap, pie());
   configurar(wrap, temaInicial);
