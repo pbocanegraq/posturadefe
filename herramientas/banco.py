@@ -227,7 +227,7 @@ dict(t=2, p="10", q="Según el Daishonin, ¿qué son los caracteres?",
      a=["La forma que manifiestan las mentes de los seres vivientes"],
      d=["Simples adornos del pergamino", "Un invento de los sacerdotes de Kamakura", "Lo opuesto a la sabiduría del Buda"],
      c="“Los caracteres son la forma que manifiestan las mentes de los seres vivientes”."),
-dict(t=2, p="10", q="Según el pasaje citado (WND, 969), ¿qué ocurre si se tiene una sincera fe en cada uno de los caracteres del Sutra del loto?",
+dict(t=2, p="10", q="Según el Daishonin, ¿qué ocurre si se tiene una sincera fe en cada uno de los caracteres del Sutra del loto?",
      a=["Uno se convertirá en un Buda en la forma presente"],
      d=["Uno renacerá en un cielo lejano", "Uno será nombrado sacerdote", "Uno dejará de tener problemas para siempre"],
      c="Si tiene una sincera fe en cada uno de los caracteres y trazos del pincel que contiene, uno se convertirá en un Buda en la forma presente” (WND, 969)."),
@@ -338,7 +338,7 @@ dict(t=3, p="18", q="Según «La estrategia del Sutra del loto», ¿qué es lo i
 dict(t=3, p="19", q="¿Con qué cuatro nobles virtudes, según el presidente Ikeda, nos permite cultivar el budismo un estado de abundancia interior?",
      a=["Eternidad, felicidad, verdadera entidad y pureza"], d=["Fe, práctica, estudio y diálogo", "Sabiduría, coraje, compasión y esperanza", "Paz, cultura, educación y amistad"],
      c="imbuido por las nobles virtudes de la eternidad, la felicidad, la verdadera entidad y la pureza."),
-dict(t=3, p="19", q="Según el presidente Ikeda (La Tribuna del Mundo, 23 de abril de 2010), ¿cuál es el propósito de la fe y de la práctica?",
+dict(t=3, p="19", q="Según el presidente Ikeda, ¿cuál es el propósito de la fe y de la práctica?",
      a=["Lograr la felicidad y la victoria en nuestra vida"], d=["Escapar del mundo", "Obtener prestigio social", "Conocer el futuro"],
      c="El propósito de la fe y de la práctica es lograr la felicidad y la victoria en nuestra vida."),
 dict(t=3, p="19", q="¿Qué es el kosen-rufu, según la definición breve de la página 19?",
@@ -362,7 +362,7 @@ dict(t=3, p="20", q="¿Cómo debemos invocar por la noche después de un día fe
 dict(t=3, p="20", q="Completa el Gosho citado por Sensei: «Despertamos con el Buda cada mañana y …»",
      a=["vamos a descansar con el Buda cada noche"], d=["luchamos solos cada tarde", "olvidamos al Buda cada noche", "esperamos al Buda cada día"],
      c="‘Despertamos con el Buda cada mañana y vamos a descansar con el Buda cada noche…’"),
-dict(t=3, p="21", q="Según «La nueva revolución humana», volumen 11, ¿qué transforma el daimoku?",
+dict(t=3, p="21", q="Según Sensei, ¿qué transforma el daimoku?",
      a=["El sufrimiento en alegría, y la alegría en alegría suprema"], d=["El dinero en más dinero", "La alegría en tristeza", "Los problemas en olvido"],
      c="El daimoku transforma el sufrimiento en alegría, y a está, en alegría suprema."),
 
@@ -599,11 +599,11 @@ dict(t=6, p="44", q="¿Qué tipo de organización es la Soka Gakkai, según el f
      a=["Una organización humanística, basada en la unión de distintas personas con un mismo propósito"],
      d=["Una organización donde la individualidad se pierde", "Una escuela de sacerdotes", "Un partido político"],
      c="Pero la Soka Gakkai es una organización humanística, basada en la unión de distintas personas con un mismo propósito"),
-dict(t=6, p="45", q="¿Cómo describe «La nueva revolución humana», volumen 3, la contienda del kosen-rufu?",
+dict(t=6, p="45", q="¿Cómo describe Sensei la contienda del kosen-rufu?",
      a=["Como una lucha no violenta para liberar a las personas de los grilletes del destino, sin precedentes en la historia"],
      d=["Como una guerra contra otras religiones", "Como una competencia entre organizaciones", "Como un movimiento solo para Japón"],
      c="En verdad, es una lucha no violenta para liberar a las personas de los grilletes del destino y ayudarlas a obtener la libertad y la independencia espiritual, un desafío que jamás fue emprendido antes en la historia; ni siquiera se intentó."),
-dict(t=6, p="45", q="Según la «Disertación sobre La apertura de los ojos», ¿qué es vital para impulsar el kosen-rufu en el Último Día?",
+dict(t=6, p="45", q="Según el presidente Ikeda, ¿qué es vital para impulsar el kosen-rufu en el Último Día?",
      a=["Emprender un debate enérgico y perspicaz y ejercer la palabra valientemente"],
      d=["Evitar todo debate", "Esperar a que la gente pregunte", "Concentrarse solo en la meditación"],
      c="es absolutamente vital que emprendamos un debate enérgico y perspicaz, y que ejerzamos la palabra valientemente"),
@@ -611,7 +611,7 @@ dict(t=6, p="45", q="En la larga jornada del kosen-rufu, ¿a qué nunca deben ll
      a=["La victoria, a la arrogancia y la vanidad; la derrota, al servilismo"],
      d=["La victoria, al descanso; la derrota, al abandono", "La victoria, a la alegría; la derrota, a la tristeza", "Ninguna de las dos importa"],
      c="Pero la victoria jamás deberá llevar a la arrogancia y a la vanidad, y la derrota nunca deberá conducir al servilismo."),
-dict(t=6, p="45", q="Según el volumen 21, ¿qué ocurre cuanto más rápido avancemos en el kosen-rufu?",
+dict(t=6, p="45", q="Según Sensei, ¿qué ocurre cuanto más rápido avancemos en el kosen-rufu?",
      a=["Más fuertes serán los vientos de la resistencia"], d=["Menos obstáculos habrá", "Más rápido terminará la tarea", "Menos necesario será el gongyo"],
      c="Cuanto más rápido avancemos, más fuertes serán los vientos de la resistencia."),
 dict(t=6, p="46", q="En el comentario del Ongi Kuden sobre «emitir el rugido del león», ¿qué representa el «rugido»?",
@@ -660,7 +660,7 @@ dict(t=7, p="49", q="¿Qué pide Sensei a los jóvenes al final de «¡Yo soy Sh
      a=["Que se levanten resueltamente en su lugar, decididos a ser cada uno Shin'ichi Yamamoto"],
      d=["Que esperen sus instrucciones", "Que formen su propia organización", "Que se retiren a estudiar"],
      c="Al contrario, ¡levántense resueltamente en mi lugar!, decididos a ser cada uno ¡¡Shin'ichi Yamamoto!!."),
-dict(t=7, p="50", q="Según la «Disertación sobre La apertura de los ojos», ¿qué es un juramento en el mundo del budismo?",
+dict(t=7, p="50", q="Según el presidente Ikeda, ¿qué es un juramento en el mundo del budismo?",
      a=["El poder de cortar las cadenas del karma, liberarnos de los grilletes del pasado y forjar una identidad capaz de observar el nuevo futuro"],
      d=["Una promesa formal que se firma ante un sacerdote", "Una costumbre de año nuevo", "Un castigo por romper una regla"],
      c="Un juramento, en el mundo del budismo, es el poder de cortar las cadenas del karma, liberarnos de los grilletes del pasado y forjar una identidad capaz de observar el nuevo futuro."),
@@ -691,7 +691,7 @@ dict(t=7, p="52", q="¿En qué fecha abandonó Toda la prisión, día en que «l
 dict(t=7, p="52", q="¿Cuánto tiempo estuvo Toda encarcelado por orden del gobierno militar?",
      a=["Dos años"], d=["Seis meses", "Diez años", "Dieciséis años"],
      c="Dos años de encarcelamiento por orden del gobierno militar habían dañado su salud."),
-dict(t=7, p="53", q="Según el volumen 18, ¿qué significa que un líder sienta que ya ha captado todo acerca de la Gakkai y del budismo?",
+dict(t=7, p="53", q="Según Shin'ichi, ¿qué significa que un líder sienta que ya ha captado todo acerca de la Gakkai y del budismo?",
      a=["Que el espíritu de búsqueda se ha debilitado y ha crecido la arrogancia"],
      d=["Que está listo para ser presidente", "Que ya no necesita practicar", "Que ha logrado la Budeidad"],
      c="Esto significa que el espíritu de búsqueda se ha debilitado y que ha crecido la arrogancia."),
@@ -1568,3 +1568,10 @@ if getattr(_amp, "CRONO", None):
 for _t, _d in getattr(_amp, "DIN", {}).items():
     DIN_TEMAS[_t]["lecturas"] += _d.get("lecturas", [])
     DIN_TEMAS[_t]["preguntas"] += _d.get("preguntas", [])
+
+# ─────────────────────────────────────────────────────────────── PREGUNTAS RETIRADAS (diciembre 2026)
+# Preguntaban por las referencias al pie de los textos (volumen, publicación, obra de origen).
+# Se omiten al construir sin renumerar las demás, para que las referencias PF-… no cambien.
+QUITAR = {"PF-S005", "PF-S087", "PF-S218", "PF-S227", "PF-S260", "PF-S298", "PF-S329", "PF-S355", "PF-S370",
+          "PF-V61", "PF-K62", "PF-K72"}
+PAREJAS = [p for p in PAREJAS if p["titulo"] != "Escritos del Daishonin"]
