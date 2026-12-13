@@ -161,16 +161,22 @@ def main():
     sel = []
     for i, q in enumerate(banco.SEL, 1):
         q = dict(q, ref=f"PF-S{i:03d}")
+        if q["ref"] in getattr(banco, "QUITAR", ()):
+            continue
         marcar(q, "selección", q["ref"])
         sel.append(q)
     dev = []
     for i, q in enumerate(banco.DEV, 1):
         q = dict(q, ref=f"PF-D{i:02d}")
+        if q["ref"] in getattr(banco, "QUITAR", ()):
+            continue
         marcar(q, "desarrollo", q["ref"])
         dev.append(q)
     vf = []
     for i, q in enumerate(banco.VF, 1):
         q = dict(q, ref=f"PF-V{i:02d}")
+        if q["ref"] in getattr(banco, "QUITAR", ()):
+            continue
         marcar(q, "verdadero/falso", q["ref"])
         vf.append(q)
     citas = []
@@ -183,6 +189,8 @@ def main():
     capc = []
     for i, q in enumerate(banco.CAPCIOSAS, 1):
         q = dict(q, ref=f"PF-K{i:02d}")
+        if q["ref"] in getattr(banco, "QUITAR", ()):
+            continue
         marcar(q, "capciosa", q["ref"])
         capc.append(q)
 
