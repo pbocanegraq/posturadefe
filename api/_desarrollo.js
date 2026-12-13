@@ -405,5 +405,53 @@ export const DEV = [
   ],
   "c": "No importa cuán grandes sean los obstáculos que tenga que enfrentar, luchare tenazmente y jamás seré derrotado.",
   "p": "54-55"
+ },
+ {
+  "ref": "PF-D35",
+  "q": "Según Sensei, ¿cómo debemos invocar daimoku en los distintos momentos: al equivocarnos, en momentos cruciales y después de un día feliz?",
+  "claves": [
+   "Al equivocarnos: oraciones de profunda disculpa, corregir el error y comenzar de nuevo",
+   "En momentos cruciales: con la convicción de triunfar, con la fuerza del rugido de un león",
+   "Por la noche, tras un día feliz: con profundo agradecimiento",
+   "Invocar siempre, en épocas buenas o malas"
+  ],
+  "c": "Y por la noche después de un día feliz, debemos invocar con profundo agradecimiento al Gohonzon.",
+  "p": "20-21"
+ },
+ {
+  "ref": "PF-D36",
+  "q": "¿Qué enseña la comparación de Shin'ichi con las artes marciales sobre la práctica cotidiana?",
+  "claves": [
+   "Quien jamás se entrena no se convierte de repente en campeón",
+   "En la encrucijada se manifiestan los esfuerzos cotidianos en la fe",
+   "La práctica debe ser como el agua que fluye con perseverancia serena",
+   "Así surge una fuerza invencible en el momento crucial"
+  ],
+  "c": "La persona que jamás se entrena y que siempre pierde en los partidos no va a convertirse de repente en campeón en un certamen.",
+  "p": "35"
+ },
+ {
+  "ref": "PF-D37",
+  "q": "Según el presidente Ikeda, ¿con qué actitud debemos avanzar en la larga jornada del kosen-rufu?",
+  "claves": [
+   "Habrá días lluviosos, tormentas, victorias y derrotas",
+   "La victoria no debe llevar a la arrogancia ni la derrota al servilismo",
+   "Avanzar juntos, intrépida, firme y alegremente",
+   "Al crecer, es lógico que surjan pruebas y tribulaciones"
+  ],
+  "c": "Pase lo que pase, sigamos avanzando juntos, intrépida, firme y alegremente, por la senda de nuestra misión.",
+  "p": "45-46"
+ },
+ {
+  "ref": "PF-D38",
+  "q": "Según Shin'ichi, ¿cuándo se ponen a prueba los discípulos y qué les pide?",
+  "claves": [
+   "Luchar recibiendo a diario la guía del mentor es un periodo de capacitación",
+   "Se ponen a prueba cuando el mentor deja de llevar directamente el liderazgo",
+   "Algunos hacen lo que les place y olvidan el espíritu de la Soka Gakkai",
+   "Pide levantarse resueltamente en su lugar, decididos a ser cada uno Shin'ichi Yamamoto"
+  ],
+  "c": "Los discípulos se ponen a prueba en el verdadero sentido de la palabra cuando su mentor deja de llevar directamente el liderazgo.",
+  "p": "49"
  }
 ];
