@@ -190,7 +190,7 @@ function banner(img, eyebrow, titulo, texto) {
 
 // ───────────────────────────────────────── INICIO
 function inicio() {
-  const nSel = B.sel.length, nTot = B.sel.length + B.dev.length + B.vf.length + B.citas.length;
+  const nSel = B.sel.length, nTot = B.sel.length + B.dev.length + B.vf.length + B.citas.length + B.capciosas.length;
   const st = ls.get("temas", {});
   const hero = el("header", "hero",
     el("div", { class: "bg", style: "background-image:url(img/loto-iluminado.webp)" }),
@@ -205,12 +205,12 @@ function inicio() {
       el("div", "chips",
         el("div", "chip-stat", el("b", null, String(nTot)), el("span", null, "preguntas y retos")),
         el("div", "chip-stat", el("b", null, "7"), el("span", null, "temas del folleto")),
-        el("div", "chip-stat", el("b", null, "6"), el("span", null, "juegos")),
+        el("div", "chip-stat", el("b", null, String(JUEGOS.length)), el("span", null, "juegos")),
         el("div", "chip-stat", el("b", null, "60"), el("span", null, "páginas consultables")))));
 
   const mods = [
     ["simulacro", "nichiren-escribiendo", "I", "Simulación", `${nSel} preguntas de selección y ${B.dev.length} de desarrollo. Cada respuesta muestra el fragmento y la página del folleto.`],
-    ["juegos", "toda-alegria", "II", "Juegos", "Concurso en vivo para la reunión, relámpago, la Torre de los Tesoros, parejas, citas y cronología."],
+    ["juegos", "toda-alegria", "II", "Juegos", "Concurso en vivo para la reunión, relámpago, la Torre de los Tesoros, parejas, citas, cronología y preguntas capciosas."],
     ["senderos", "ikeda-escribiendo", "★", "Senderos de oro", "Las orientaciones de La nueva revolución humana (págs. 40-60): leer, comprender, analizar y aplicar, con tu diario de estudio."],
     ["dinamicas", "ikeda-mundial", "III", "Dinámicas", "Genera en segundos el plan de una reunión: lectura, diálogo, actividad y determinación."],
     ["folleto", "portada-oracion", "IV", "El folleto", "Hojea las 60 páginas, busca cualquier palabra y abre el PDF original."],
