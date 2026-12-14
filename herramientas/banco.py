@@ -1563,6 +1563,7 @@ VF += getattr(_amp, "VF", [])
 CAPCIOSAS += getattr(_amp, "CAPCIOSAS", [])
 CITAS += getattr(_amp, "CITAS", [])
 PAREJAS += getattr(_amp, "PAREJAS", [])
+NUMEROS = list(getattr(_amp, "NUMEROS", []))
 if getattr(_amp, "CRONO", None):
     CRONO = _amp.CRONO
 for _t, _d in getattr(_amp, "DIN", {}).items():

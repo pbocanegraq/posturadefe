@@ -1,4 +1,7 @@
-// Función de servidor (Vercel) para el «Concurso con PIN»: cada participante responde desde su celular.
+// Función de servidor (Vercel) para los juegos con PIN: cada participante responde desde su celular.
+// Tipos de pregunta: «opc» (2 a 4 opciones), «num» (un número: puntos por cercanía) y «texto» (escribir la palabra).
+// Modos de juego: «normal», «apuesta» (¿Seguro?: doble o −500), «cofres» (premio sorpresa al acertar)
+// y «supervivencia» (tres vidas; quien las pierde todas queda eliminado).
 // Guarda las salas en Upstash Redis (Vercel → Storage / Marketplace → Upstash for Redis), que crea las
 // variables KV_REST_API_URL y KV_REST_API_TOKEN (también se aceptan UPSTASH_REDIS_REST_URL/_TOKEN).
 // Las salas se borran solas a las 4 horas.
@@ -37,6 +40,9 @@ async function db(...cmds) {
 const puntosRapidez = (seg, total) => Math.round(1000 * (1 - Math.min(seg, total) / total / 2));
 const bonoRacha = (r) => Math.min(500, Math.max(0, r - 1) * 100);
 const azar = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+const MODOS = ['normal', 'apuesta', 'cofres', 'supervivencia'];
+const VIDAS = 3;
+const normal = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9ñ]/g, '');
 const texto = (s, max) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
 
 function hashAObjeto(arr) { // HGETALL devuelve [campo, valor, campo, valor…]
@@ -50,12 +56,14 @@ async function esHost(pin, token) {
   return h && token && h === token;
 }
 
-// Empates comparten puesto: 1 + cuántos tienen más puntos.
-const puesto = (orden, pts) => 1 + orden.filter((x) => x.pts > pts).length;
 
-function ranking(jug) {
-  return Object.entries(jug).map(([id, j]) => ({ id, ...j })).sort((a, b) => b.pts - a.pts || a.n.localeCompare(b.n));
+function ranking(jug, modo) {
+  const vidas = (j) => (modo === 'supervivencia' ? (j.vidas ?? VIDAS) : 0);
+  return Object.entries(jug).map(([id, j]) => ({ id, ...j })).sort((a, b) => vidas(b) - vidas(a) || b.pts - a.pts || a.n.localeCompare(b.n));
 }
+// En supervivencia, el puesto considera primero las vidas que quedan.
+const clave = (j, modo) => (modo === 'supervivencia' ? (j.vidas ?? VIDAS) * 1e9 : 0) + j.pts;
+const puestoEn = (orden, j, modo) => 1 + orden.filter((x) => clave(x, modo) > clave(j, modo)).length;
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -82,7 +90,9 @@ export default async function handler(req, res) {
           const nuevo = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
           const [ok] = await db(['SET', K.host(nuevo), token, 'NX', 'EX', TTL]);
           if (ok === 'OK') {
-            const estado = { fase: 'lobby', k: -1, total: Math.min(30, Math.max(1, Number(b.total) || 10)), seg: Math.min(60, Math.max(5, Number(b.seg) || 20)) };
+            const modo = MODOS.includes(b.modo) ? b.modo : 'normal';
+            const estado = { fase: 'lobby', k: -1, total: Math.min(40, Math.max(1, Number(b.total) || 10)), seg: Math.min(60, Math.max(5, Number(b.seg) || 20)),
+              modo, juego: texto(b.juego, 40) || 'Concurso en vivo' };
             await db(['SET', K.estado(nuevo), JSON.stringify(estado), 'EX', TTL]);
             return res.status(200).json({ pin: nuevo, token });
           }
@@ -98,19 +108,25 @@ export default async function handler(req, res) {
         if (JSON.parse(e).fase === 'fin') return res.status(410).json({ error: 'terminada' });
         if (n >= MAX_JUGADORES) return res.status(409).json({ error: 'llena' });
         const id = azar(10);
-        await db(['HSET', K.jugadores(pin), id, JSON.stringify({ n: nombre, pts: 0, racha: 0 })], ['EXPIRE', K.jugadores(pin), TTL]);
+        await db(['HSET', K.jugadores(pin), id, JSON.stringify({ n: nombre, pts: 0, racha: 0, vidas: VIDAS })], ['EXPIRE', K.jugadores(pin), TTL]);
         return res.status(200).json({ id, nombre });
       }
 
       case 'responder': {
-        const o = Number(b.o), id = texto(b.id, 12), k = Number(b.k);
-        if (!(o >= 0 && o <= 3) || !id) return res.status(400).json({ error: 'datos' });
-        const [e, existe] = await db(['GET', K.estado(pin)], ['HEXISTS', K.jugadores(pin), id]);
-        if (!e || !existe) return res.status(404).json({ error: 'sala' });
+        const id = texto(b.id, 12), k = Number(b.k);
+        if (!id) return res.status(400).json({ error: 'datos' });
+        const [e, jr] = await db(['GET', K.estado(pin)], ['HGET', K.jugadores(pin), id]);
+        if (!e || !jr) return res.status(404).json({ error: 'sala' });
         const est = JSON.parse(e);
         const ms = Date.now() - est.inicio;
         if (est.fase !== 'pregunta' || est.k !== k || ms > (est.seg + 1.5) * 1000) return res.status(409).json({ error: 'tarde' });
-        const [nuevo] = await db(['HSETNX', K.respuestas(pin, k), id, JSON.stringify({ o, ms })], ['EXPIRE', K.respuestas(pin, k), TTL]);
+        if (est.modo === 'supervivencia' && (JSON.parse(jr).vidas ?? VIDAS) <= 0) return res.status(409).json({ error: 'eliminado' });
+        const tipo = est.q.tipo || 'opc';
+        const r = { ms, seguro: !!b.seguro };
+        if (tipo === 'opc') { const o = Number(b.o); if (!(o >= 0 && o < est.q.opciones.length)) return res.status(400).json({ error: 'datos' }); r.o = o; }
+        else if (tipo === 'num') { const v = Number(b.v); if (!Number.isFinite(v)) return res.status(400).json({ error: 'datos' }); r.v = v; }
+        else { r.txt = texto(b.txt, 60); if (!r.txt) return res.status(400).json({ error: 'datos' }); }
+        const [nuevo] = await db(['HSETNX', K.respuestas(pin, k), id, JSON.stringify(r)], ['EXPIRE', K.respuestas(pin, k), TTL]);
         return res.status(200).json({ ok: true, repetida: nuevo === 0 });
       }
 
@@ -126,17 +142,33 @@ export default async function handler(req, res) {
 
       case 'pregunta': {
         if (!(await esHost(pin, b.token))) return res.status(403).json({ error: 'token' });
-        const q = b.q || {};
-        const opciones = (q.opciones || []).slice(0, 4).map((s) => texto(s, 220));
-        const correcta = Number(b.correcta);
-        if (opciones.length !== 4 || !(correcta >= 0 && correcta <= 3)) return res.status(400).json({ error: 'pregunta' });
+        const q = b.q || {}; const sol = b.sol || { correcta: b.correcta };
+        const tipo = ['opc', 'num', 'texto'].includes(q.tipo) ? q.tipo : 'opc';
+        const pub = { tipo, q: texto(q.q, 400), t: texto(q.t, 4), p: texto(q.p, 12) };
+        let guarda;
+        if (tipo === 'opc') {
+          pub.opciones = (q.opciones || []).slice(0, 4).map((s) => texto(s, 220));
+          const c = Number(sol.correcta);
+          if (pub.opciones.length < 2 || !(c >= 0 && c < pub.opciones.length)) return res.status(400).json({ error: 'pregunta' });
+          guarda = { correcta: c };
+        } else if (tipo === 'num') {
+          pub.min = Number(q.min); pub.max = Number(q.max); pub.paso = Number(q.paso) || 1; pub.unidad = texto(q.unidad, 20);
+          const valor = Number(sol.valor), tol = Math.max(0, Number(sol.tol) || 0);
+          if (![pub.min, pub.max, valor].every(Number.isFinite) || pub.max <= pub.min) return res.status(400).json({ error: 'pregunta' });
+          guarda = { valor, tol };
+        } else {
+          pub.pista = texto(q.pista, 40);
+          const acepta = (sol.acepta || []).map((s) => texto(s, 60)).filter(Boolean).slice(0, 6);
+          if (!acepta.length) return res.status(400).json({ error: 'pregunta' });
+          guarda = { acepta };
+        }
+        guarda.explica = texto(b.explica, 400);
         const [e] = await db(['GET', K.estado(pin)]);
         if (!e) return res.status(404).json({ error: 'sala' });
         const est = JSON.parse(e);
         const k = Number(b.k);
-        const nuevo = { fase: 'pregunta', k, total: est.total, seg: est.seg, inicio: Date.now(),
-          q: { q: texto(q.q, 400), opciones, t: texto(q.t, 4), p: texto(q.p, 12) } };
-        await db(['SET', K.correcta(pin), String(correcta), 'EX', TTL], ['DEL', K.respuestas(pin, k)],
+        const nuevo = { fase: 'pregunta', k, total: est.total, seg: est.seg, modo: est.modo, juego: est.juego, inicio: Date.now(), q: pub };
+        await db(['SET', K.correcta(pin), JSON.stringify(guarda), 'EX', TTL], ['DEL', K.respuestas(pin, k)],
           ['SET', K.estado(pin), JSON.stringify(nuevo), 'EX', TTL]);
         return res.status(200).json({ ok: true, inicio: nuevo.inicio });
       }
@@ -147,23 +179,54 @@ export default async function handler(req, res) {
         if (!e) return res.status(404).json({ error: 'sala' });
         const est = JSON.parse(e);
         if (est.fase !== 'pregunta') return res.status(200).json(est); // ya estaba cerrada
-        const correcta = Number(c);
+        let sol; try { sol = JSON.parse(c); } catch { sol = { correcta: Number(c) }; }
+        if (typeof sol === 'number') sol = { correcta: sol };
+        const tipo = est.q.tipo || 'opc', modo = est.modo || 'normal';
         const [jugRaw, respRaw] = await db(['HGETALL', K.jugadores(pin)], ['HGETALL', K.respuestas(pin, est.k)]);
         const jug = hashAObjeto(jugRaw), resp = hashAObjeto(respRaw);
-        const dist = [0, 0, 0, 0]; const gan = {};
+        const dist = tipo === 'opc' ? est.q.opciones.map(() => 0) : null; const valores = []; const gan = {};
+        const rangoNum = tipo === 'num' ? (est.q.max - est.q.min) : 1;
+        const antes = ranking(jug, modo); // para los robos de los cofres
         for (const [id, j] of Object.entries(jug)) {
           const r = resp[id];
-          if (r) dist[r.o]++;
-          const ok = !!r && r.o === correcta;
+          const vivo = modo !== 'supervivencia' || (j.vidas ?? VIDAS) > 0;
+          let ok = false, base = 0, err = null;
+          if (r && tipo === 'opc') { dist[r.o]++; ok = r.o === sol.correcta; base = ok ? puntosRapidez(r.ms / 1000, est.seg) : 0; }
+          else if (r && tipo === 'num') {
+            valores.push(r.v); err = Math.abs(r.v - sol.valor); ok = err <= sol.tol;
+            const cerca = Math.max(0, 1 - err / Math.max(1, rangoNum / 4));
+            base = ok ? 1000 : Math.round(700 * cerca);
+          } else if (r) { ok = (sol.acepta || []).some((a) => normal(a) === normal(r.txt)); base = ok ? puntosRapidez(r.ms / 1000, est.seg) : 0; }
           j.racha = ok ? (j.racha || 0) + 1 : 0;
-          const gana = ok ? puntosRapidez(r.ms / 1000, est.seg) + bonoRacha(j.racha) : 0;
-          j.pts = (j.pts || 0) + gana;
-          gan[id] = { ok, gana, respondio: !!r, o: r ? r.o : null };
+          let gana = base + (ok ? bonoRacha(j.racha) : 0);
+          const g = { ok, respondio: !!r, o: r && r.o != null ? r.o : null, v: r && r.v != null ? r.v : null, txt: r && r.txt ? r.txt : null, err };
+          if (modo === 'apuesta' && r && r.seguro) { g.seguro = true; gana = ok ? gana * 2 : -500; }
+          if (modo === 'supervivencia' && vivo && !ok) { j.vidas = Math.max(0, (j.vidas ?? VIDAS) - 1); g.pierde = true; }
+          if (modo === 'supervivencia' && !vivo) { gana = 0; g.eliminado = true; }
+          j.pts = Math.max(0, (j.pts || 0) + gana);
+          g.gana = gana; gan[id] = g;
         }
-        const orden = ranking(jug);
-        orden.forEach((j) => Object.assign(gan[j.id], { pts: j.pts, puesto: puesto(orden, j.pts), racha: j.racha }));
-        const nuevo = { ...est, fase: 'resultado', correcta, dist, jugadores: orden.length,
-          tabla: orden.slice(0, 8).map((j) => ({ id: j.id, n: j.n, pts: j.pts, racha: j.racha })), gan };
+        if (modo === 'cofres') { // premio sorpresa para cada acierto: ×2, +500, robo al primero o nada
+          for (const [id, g] of Object.entries(gan)) {
+            if (!g.ok) continue;
+            const x = crypto.getRandomValues(new Uint8Array(1))[0] / 256;
+            const j = jug[id];
+            if (x < 0.3) { j.pts += g.gana; g.gana *= 2; g.efecto = 'doble'; }
+            else if (x < 0.6) { j.pts += 500; g.gana += 500; g.efecto = 'bono'; }
+            else if (x < 0.8) {
+              const lider = antes.find((a) => a.id !== id && jug[a.id] && jug[a.id].pts > 0);
+              if (lider) { const robo = Math.min(1500, Math.round(jug[lider.id].pts * 0.2)); jug[lider.id].pts -= robo; j.pts += robo; g.gana += robo; g.efecto = 'robo'; g.a = jug[lider.id].n; g.robo = robo; if (gan[lider.id]) gan[lider.id].robado = { por: j.n, robo }; }
+              else g.efecto = 'vacio';
+            } else g.efecto = 'vacio';
+          }
+        }
+        const orden = ranking(jug, modo);
+        orden.forEach((j) => Object.assign(gan[j.id], { pts: j.pts, puesto: puestoEn(orden, j, modo), racha: j.racha, vidas: j.vidas ?? VIDAS }));
+        const publica = tipo === 'opc' ? { correcta: sol.correcta } : tipo === 'num' ? { valor: sol.valor, tol: sol.tol } : { acepta: sol.acepta };
+        const nuevo = { ...est, fase: 'resultado', ...publica, explica: sol.explica || '', dist, valores: valores.slice(0, 200),
+          aciertos: Object.values(gan).filter((g) => g.ok).length,
+          vivos: modo === 'supervivencia' ? orden.filter((j) => (j.vidas ?? VIDAS) > 0).length : undefined,
+          jugadores: orden.length, tabla: orden.slice(0, 8).map((j) => ({ id: j.id, n: j.n, pts: j.pts, racha: j.racha, vidas: j.vidas ?? VIDAS })), gan };
         const hset = ['HSET', K.jugadores(pin)];
         for (const [id, j] of Object.entries(jug)) hset.push(id, JSON.stringify(j));
         const cmds = [['SET', K.estado(pin), JSON.stringify(nuevo), 'EX', TTL]];
@@ -176,10 +239,11 @@ export default async function handler(req, res) {
         if (!(await esHost(pin, b.token))) return res.status(403).json({ error: 'token' });
         const [e, jugRaw] = await db(['GET', K.estado(pin)], ['HGETALL', K.jugadores(pin)]);
         if (!e) return res.status(404).json({ error: 'sala' });
-        const orden = ranking(hashAObjeto(jugRaw));
-        const gan = {}; orden.forEach((j) => { gan[j.id] = { pts: j.pts, puesto: puesto(orden, j.pts) }; });
-        const nuevo = { fase: 'fin', total: JSON.parse(e).total, jugadores: orden.length,
-          tabla: orden.slice(0, 8).map((j) => ({ id: j.id, n: j.n, pts: j.pts })), gan };
+        const est = JSON.parse(e); const modo = est.modo || 'normal';
+        const orden = ranking(hashAObjeto(jugRaw), modo);
+        const gan = {}; orden.forEach((j) => { gan[j.id] = { pts: j.pts, puesto: puestoEn(orden, j, modo), vidas: j.vidas ?? VIDAS }; });
+        const nuevo = { fase: 'fin', total: est.total, modo, juego: est.juego, jugadores: orden.length,
+          tabla: orden.slice(0, 8).map((j) => ({ id: j.id, n: j.n, pts: j.pts, vidas: j.vidas ?? VIDAS })), gan };
         await db(['SET', K.estado(pin), JSON.stringify(nuevo), 'EX', 30 * 60]);
         return res.status(200).json(nuevo);
       }
