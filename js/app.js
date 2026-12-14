@@ -65,6 +65,7 @@ const AUD = (() => { // sonidos sintetizados (sin archivos): se pueden apagar
   return {
     on, toggle() { ls.set("sonido", !on()); if (!on()) this.parar(); return on(); },
     tic() { tono(880, .05, "square", .04); },
+    timbre() { tono(740, .18, "square", .09); tono(988, .32, "square", .09, .12); },
     ok() { [523, 659, 784, 1047].forEach((f, i) => tono(f, .22, "triangle", .1, i * .07)); },
     mal() { tono(196, .3, "sawtooth", .06); tono(155, .35, "sawtooth", .05, .12); },
     fanfarria() { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tono(f, .3, "triangle", .11, i * .13)); },
@@ -464,6 +465,7 @@ function resultados(wrap, preguntas, res, cfg, segs, porTiempo) {
 // ───────────────────────────────────────── JUEGOS
 const JUEGOS = [
   { id: "concurso", ico: "🏆", cls: "g6", t: "Concurso en vivo", d: "Para la reunión: equipos, cuenta regresiva, puntos por rapidez, rachas, tabla y podio. Proyéctalo en pantalla.", f: concurso },
+  { id: "pulsador", ico: "🔴", cls: "g12", t: "Botón rojo: duelo de equipos", d: "Con moderador y en pantalla grande: el equipo que pulse primero su botón rojo responde. Suma o resta, preguntas bonus y modo torneo con llaves.", f: pulsador },
   { id: "relampago", ico: "⚡", cls: "g1", t: "Relámpago", d: "Verdadero o falso contra el reloj. Las rachas multiplican tus puntos.", f: relampago },
   { id: "torre", ico: "🗼", cls: "g2", t: "Ascenso a la Torre de los Tesoros", d: "Doce pisos de preguntas, pisos seguros y dos comodines.", f: torre },
   { id: "citas", ico: "📜", cls: "g3", t: "Completa la cita", d: "Elige la palabra que falta en los pasajes del Gosho y de Sensei.", f: completa },
@@ -482,11 +484,11 @@ function juegos(sub) {
   if (j) { const card = el("section", "card stage");
     const fs = card.requestFullscreen ? el("button", { class: "btn linea sm", type: "button", style: "margin-bottom:10px;background:#fff", onclick: () => document.fullscreenElement ? document.exitFullscreen() : card.requestFullscreen() }, "⛶ Pantalla completa") : null;
     wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#juegos", style: "margin-bottom:10px;background:#fff" }, "← Todos los juegos"), botonSonido(), fs,
-      j.id !== "concurso" ? el("button", { class: "btn oro sm", type: "button", style: "margin-bottom:10px", onclick: () => configVivo(card, j) }, "📱 Jugar con PIN (celulares)") : null), card); j.f(card); return; }
+      j.id !== "concurso" && j.id !== "pulsador" ? el("button", { class: "btn oro sm", type: "button", style: "margin-bottom:10px", onclick: () => configVivo(card, j) }, "📱 Jugar con PIN (celulares)") : null), card); j.f(card); return; }
   const m = ls.get("mejores", {});
   if (!ART) wrap.append(el("a", { class: "unirse-cta", href: "#unirse" }, el("span", "ico", "📱"), el("span", null, el("b", null, "¿Te dieron un PIN?"), " Únete al juego de la reunión desde tu celular"), el("span", "flecha", "→")));
   wrap.append(el("div", "games", JUEGOS.map(x => el("a", { class: "gcard " + x.cls, href: "#juegos-" + x.id, style: "text-decoration:none" },
-    el("span", "ico", x.ico), m[x.id] != null ? el("span", "best", "Tu récord: " + m[x.id]) : null, el("h3", null, x.t), el("p", null, x.d), el("span", "pin-badge", "📱 También con PIN")))));
+    el("span", "ico", x.ico), m[x.id] != null ? el("span", "best", "Tu récord: " + m[x.id]) : null, el("h3", null, x.t), el("p", null, x.d), el("span", "pin-badge", x.id === "pulsador" ? "📱 Botón rojo en los celulares" : "📱 También con PIN")))));
 }
 function botonSonido() {
   const b = el("button", { class: "btn linea sm", style: "margin-bottom:10px;background:#fff", type: "button" });
@@ -1019,6 +1021,277 @@ function cofres(card) {
   }
 }
 
+// ── Botón rojo: duelo de equipos con moderador (pantalla grande + celulares)
+// El moderador lee la pregunta en voz alta y abre los pulsadores; el primer equipo que pulsa su botón
+// rojo (en el celular, en la pantalla o con las teclas 1-8) gana el turno de responder. El moderador marca
+// si la respuesta es correcta (suma) o no (resta, y los demás equipos pueden rebotar). Hay preguntas bonus.
+// Modo torneo: llaves de eliminación entre equipos hasta que queda un campeón.
+const EQ_COL = ["#D24F76", "#2A3380", "#C98A12", "#0F7C78", "#6D3FA3", "#B4492B", "#2F7A4C", "#1A2050"];
+const EQ_NOM = ["Loto", "Bambú", "León", "Aurora", "Sol", "Luna", "Estrella", "Montaña"];
+const PTS_P = { bien: 100, mal: -50, bienB: 300, malB: -100 };
+const nombreRonda = (r, total) => r === total - 1 ? "Final" : r === total - 2 ? "Semifinal" : r === total - 3 ? "Cuartos de final" : "Ronda " + (r + 1);
+function pulsador(card) {
+  const prev = ls.get("pulsador", { modo: "partida", n: 10, nT: 5, bonus: 1, equipos: EQ_NOM.slice(0, 4), cel: true });
+  let modo = prev.modo, tema = null;
+  const ins = EQ_NOM.map((_, i) => el("input", { type: "text", value: prev.equipos[i] ?? "", placeholder: "Equipo " + (i + 1), maxlength: 20, style: `border-left:8px solid ${EQ_COL[i]}` }));
+  const temaLbl = el("b", null, "Todos los temas");
+  const nSel = el("select", { "aria-label": "Preguntas por partida" }, [5, 10, 15, 20, 25, 30].map(n => el("option", { value: n, selected: n == prev.n }, n + " preguntas")));
+  const nTSel = el("select", { "aria-label": "Preguntas por enfrentamiento" }, [3, 5, 7, 9].map(n => el("option", { value: n, selected: n == prev.nT }, n + " preguntas por enfrentamiento")));
+  const bSel = el("select", { "aria-label": "Preguntas bonus" }, [0, 1, 2, 3].map(n => el("option", { value: n, selected: n == prev.bonus }, n === 0 ? "Sin pregunta bonus" : n === 1 ? "1 pregunta bonus ⭐" : n + " preguntas bonus ⭐")));
+  const celChk = el("input", { type: "checkbox", checked: prev.cel && !ART });
+  if (ART) celChk.disabled = true;
+  const explica = el("p", "muted"); const bEmp = el("button", { class: "btn oro", type: "button" });
+  const modos = el("div", "modos", [["partida", "🔴", "Partida", "Todos los equipos compiten en cada pregunta (2 a 8 equipos)."], ["torneo", "🏆", "Torneo", "Llaves de eliminación, uno contra uno, hasta que queda un campeón (3 a 8 equipos)."]]
+    .map(([v, ico, t, d]) => el("button", { type: "button", class: "modo", "data-v": v, onclick: () => { modo = v; pintarModo(); } }, el("span", "ico", ico), el("b", null, t), el("span", null, d))));
+  function pintarModo() {
+    modos.querySelectorAll(".modo").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === modo));
+    nSel.hidden = modo === "torneo"; nTSel.hidden = modo !== "torneo";
+    bEmp.textContent = modo === "torneo" ? "🏆 Armar el torneo" : "🔴 ¡Comenzar la partida!";
+  }
+  explica.append("Proyecta esta pantalla. El moderador lee cada pregunta en voz alta y abre los pulsadores: el primer equipo que pulsa su botón rojo responde en voz alta. ",
+    el("b", null, `Correcta: +${PTS_P.bien}. Incorrecta: ${PTS_P.mal}`), " (y los otros equipos pueden rebotar). ",
+    el("b", null, `Pregunta bonus ⭐: +${PTS_P.bienB} / ${PTS_P.malB}.`), " Los botones rojos están en los celulares de los participantes y también en esta pantalla (teclas 1 a 8).");
+  AUD.musica(); onCleanup(() => AUD.parar());
+  card.replaceChildren(el("p", "eyebrow", "Juego por equipos con moderador"), el("h2", null, "🔴 Botón rojo"), modos, explica,
+    el("div", "field", el("b", null, "Equipos (deja vacíos los que no juegan)"), el("div", "equipos equipos-8", ins)),
+    el("div", "field", el("b", null, "Tema: "), temaLbl, selectorTema(t => { tema = t; temaLbl.textContent = t ? temaNombre(t) : "Todos los temas"; })),
+    el("div", "row", nSel, nTSel, bSel),
+    el("label", { class: "chk" }, celChk, ART ? " Celulares con PIN: solo en la versión publicada en Vercel" : " Usar los celulares de los participantes (PIN y código QR)"),
+    el("div", "row", bEmp, botonSonido()));
+  pintarModo();
+  bEmp.addEventListener("click", () => {
+    const nombres = ins.map(i => i.value.trim()), ids = nombres.map((n, i) => n ? i : -1).filter(i => i >= 0);
+    if (ids.length < (modo === "torneo" ? 3 : 2)) { toast(modo === "torneo" ? "El torneo necesita al menos tres equipos" : "Escribe al menos dos equipos"); return; }
+    const cfg = { modo, n: Number(nSel.value), nT: Number(nTSel.value), bonus: Number(bSel.value), equipos: nombres, cel: celChk.checked && !ART };
+    ls.set("pulsador", cfg); AUD.parar();
+    juegoPulsador(card, { ...cfg, ids, tema });
+  });
+}
+async function juegoPulsador(card, cfg) {
+  const { ids } = cfg; const nom = i => cfg.equipos[i];
+  const pool = shuffle([...B.sel.filter(q => q.a.length === 1 && q.d.length >= 3 && (!cfg.tema || q.t == cfg.tema)).map(q => ({ q, vf: false })),
+    ...shuffle(B.vf.filter(q => !cfg.tema || q.t == cfg.tema)).slice(0, 40).map(q => ({ q, vf: true }))]);
+  let pIdx = 0; const sacar = () => { const x = pool[pIdx++ % pool.length]; return x; };
+  let sala = null, ver = 0, poll = null, teclas = null;
+  const parar = () => { clearInterval(poll); poll = null; };
+  onCleanup(() => { parar(); if (teclas) document.removeEventListener("keydown", teclas); });
+  card.classList.add("proyector", "pulsador-host");
+  async function publicar(estado) {
+    if (!sala) return null;
+    try { return await apiSala({ accion: "publicar", pin: sala.pin, token: sala.token, estado: { ...estado, v: ++ver, juego: "Botón rojo", equipos: cfg.equipos } }); }
+    catch { toast("Problema de conexión con los celulares"); return null; }
+  }
+  const panel = async () => { if (!sala) return null; try { return await apiSala({ accion: "panel", pin: sala.pin, token: sala.token }); } catch { return null; } };
+
+  // ── Sala con PIN para los celulares
+  if (cfg.cel) {
+    card.replaceChildren(el("p", "muted", "Creando la sala…"));
+    try { sala = await apiSala({ accion: "crear", tipo: "pulsador", juego: "Botón rojo", equipos: cfg.equipos }); }
+    catch (e) { toast(e.codigo === "sin_servicio" ? "Falta conectar la base de datos de salas: se jugará solo con los botones de la pantalla" : "No se pudo crear la sala: se jugará con los botones de la pantalla"); sala = null; }
+  }
+  if (sala) await lobby(); else empezar();
+
+  function lobby() {
+    return new Promise(listo => {
+      const enlace = location.origin + location.pathname.replace(/index\.html$/, "") + "#unirse";
+      const cols = new Map(ids.map(i => [i, el("div", "lob-lista")]));
+      const sinEq = el("div", "lob-lista");
+      const bIni = el("button", { class: "btn oro", type: "button", onclick: () => { parar(); AUD.parar(); listo(); empezar(); } }, "Empezar");
+      card.replaceChildren(el("p", "eyebrow", "Sala abierta · 🔴 Botón rojo"), el("h2", null, "Únete con tu celular y elige tu equipo"),
+        el("div", "sala-pin", el("div", null, el("span", "muted", "Entra en"), el("b", { class: "enlace" }, enlace.replace(/^https?:\/\//, "")), el("span", "muted", "y escribe el PIN:")),
+          el("div", "pin-grande", sala.pin.slice(0, 3) + " " + sala.pin.slice(3)), codigoQR(enlace + "-" + sala.pin, "o escanea con la cámara")),
+        el("div", "lob-equipos", ids.map(i => el("div", { class: "lob-eq", style: `--c:${EQ_COL[i]}` }, el("b", null, nom(i)), cols.get(i))),
+          el("div", { class: "lob-eq", style: "--c:#8a8a99" }, el("b", null, "Eligiendo equipo…"), sinEq)),
+        el("p", "hint", "Los equipos también pueden jugar sin celular: en cada pregunta aparecen sus botones rojos en esta pantalla (teclas 1 a 8)."),
+        el("div", "row", bIni, botonSonido()));
+      AUD.musica();
+      const vistos = new Map();
+      const tick = async () => { const r = await panel(); if (!r) return;
+        r.jugadores.forEach(j => { const dest = j.eq != null && cols.has(j.eq) ? cols.get(j.eq) : sinEq; let b = vistos.get(j.id);
+          if (!b) { b = el("span", "burbuja", j.n); vistos.set(j.id, b); AUD.tic(); } if (b.parentNode !== dest) dest.append(b); }); };
+      tick(); poll = setInterval(tick, 1500);
+    });
+  }
+  function empezar() {
+    if (cfg.modo === "torneo") torneo(); else partida({ ids, N: cfg.n, nBonus: cfg.bonus, titulo: "Partida", fin: m => finPartida(m) });
+  }
+
+  // ── Una partida (todos los equipos de ids compiten en cada pregunta)
+  function partida({ ids: eqs, N, nBonus, titulo, fin, desempate }) {
+    const marc = Object.fromEntries(eqs.map(i => [i, 0]));
+    const bonusSet = new Set(shuffle([...Array(N).keys()]).slice(0, nBonus));
+    let k = 0, extra = 0;
+    pregunta();
+    function marcador() {
+      return el("div", "marcador", eqs.map(i => el("div", { class: "marc-eq", "data-eq": i, style: `--c:${EQ_COL[i]}` }, el("span", "nom", nom(i)), el("b", "pts", String(marc[i])))));
+    }
+    function pregunta() {
+      const { q, vf } = sacar(); const bonus = !extra && bonusSet.has(k);
+      const opciones = vf ? [{ t: "Verdadero", ok: q.v }, { t: "Falso", ok: !q.v }] : shuffle([{ t: q.a[0], ok: true }, ...shuffle(q.d).slice(0, 3).map(t => ({ t, ok: false }))]);
+      const correcta = opciones.findIndex(o => o.ok); const texto = vf ? q.s : q.q;
+      const fallaron = new Set(); let est = "leer", turno = null, tick = null;
+      const mEl = marcador();
+      const zonaBot = el("div", "pulsadores");
+      const ctrl = el("div", "row mod-ctrl");
+      const aviso = el("div", "mod-aviso");
+      const ojo = el("button", { class: "btn linea sm ojo", type: "button" }, "👁 Mantén presionado: respuesta (solo moderador)");
+      const verR = v => { ojo.textContent = v ? "✓ " + LETRAS[correcta] + ") " + opciones[correcta].t : "👁 Mantén presionado: respuesta (solo moderador)"; };
+      ["mousedown", "touchstart"].forEach(ev => ojo.addEventListener(ev, e => { e.preventDefault(); verR(true); }));
+      ["mouseup", "mouseleave", "touchend", "touchcancel"].forEach(ev => ojo.addEventListener(ev, () => verR(false)));
+      const opts = el("div", "opts" + (vf ? " vf2" : ""), opciones.map((o, j) => el("div", "opt", el("span", "box", vf ? (j ? "F" : "V") : LETRAS[j]), el("span", null, o.t))));
+      const titK = extra ? `${titulo} · ⚡ Desempate ${extra}` : `${titulo} · Pregunta ${k + 1} de ${N}`;
+      card.replaceChildren(el("div", "hud", el("span", "muted", titK), q.t ? el("span", { class: "tag", "data-t": q.t }, temaNombre(q.t)) : ""), mEl,
+        bonus ? el("div", "bonus-banner", "⭐ PREGUNTA BONUS ⭐ ", el("small", null, `+${PTS_P.bienB} / ${PTS_P.malB}`)) : "",
+        el("p", "qtext pulsador-q", texto), opts, aviso, zonaBot, ctrl, ojo);
+      if (bonus) { AUD.fanfarria(); confeti(40); }
+      const pub = extraP => publicar({ titulo: titK, bonus, q: texto, opciones: opciones.map(o => o.t), marcador: marc, activos: eqs.filter(i => !fallaron.has(i)), ...extraP });
+      pub({ fase: "pregunta" });
+      leer();
+      function leer() {
+        est = "leer"; aviso.replaceChildren(el("p", "muted", "🎙️ Moderador: lee la pregunta en voz alta y luego abre los pulsadores."));
+        zonaBot.replaceChildren();
+        ctrl.replaceChildren(el("button", { class: "btn oro grande", type: "button", onclick: abrir }, "🔴 Abrir pulsadores (espacio)"),
+          el("button", { class: "btn linea", type: "button", onclick: () => revelar(null) }, "Saltar y mostrar respuesta"));
+        teclado();
+      }
+      async function abrir() {
+        if (est !== "leer" && est !== "rebote") return;
+        est = "abriendo"; ctrl.replaceChildren(el("p", "muted", "Abriendo pulsadores…"));
+        await pub({ fase: "pulsador" });
+        est = "abierto";
+        const activos = eqs.filter(i => !fallaron.has(i));
+        aviso.replaceChildren(el("p", "abierto-txt", "¡PULSADORES ABIERTOS!"));
+        zonaBot.replaceChildren(...activos.map(i => el("button", { class: "boton-rojo mini", type: "button", style: `--c:${EQ_COL[i]}`, onclick: () => gana(i, "en pantalla") },
+          el("span", "cara"), el("b", null, nom(i)), el("small", null, "tecla " + (eqs.indexOf(i) + 1)))));
+        ctrl.replaceChildren(el("button", { class: "btn linea", type: "button", onclick: () => revelar(null) }, "Nadie pulsó: mostrar respuesta"));
+        AUD.tic();
+        if (sala) { parar(); poll = setInterval(async () => { if (est !== "abierto") return parar(); const r = await panel(); if (r && r.pulsador && r.pulsador.v === ver && est === "abierto") gana(r.pulsador.eq, r.pulsador.n); }, 300); }
+      }
+      function gana(i, quien) {
+        if (est !== "abierto" || fallaron.has(i) || !eqs.includes(i)) return;
+        est = "turno"; turno = i; parar(); AUD.timbre();
+        const SEG = 10, t0 = Date.now(); const tb = el("i", { style: "width:100%" });
+        aviso.replaceChildren(el("div", { class: "turno-flash", style: `--c:${EQ_COL[i]}` }, el("span", null, "🔴"), el("b", null, nom(i)), el("small", null, quien === "en pantalla" ? "pulsó primero" : `${quien} pulsó primero`)),
+          el("div", "timebar", tb));
+        zonaBot.replaceChildren();
+        ctrl.replaceChildren(el("button", { class: "btn bien grande", type: "button", onclick: () => juzgar(true) }, "✓ Correcta (C)"),
+          el("button", { class: "btn mal grande", type: "button", onclick: () => juzgar(false) }, "✗ Incorrecta (X)"));
+        tick = setInterval(() => { const r = SEG - (Date.now() - t0) / 1000; tb.style.width = Math.max(0, 100 * r / SEG) + "%"; if (r <= 3 && r > 0) AUD.tic(); if (r <= 0) clearInterval(tick); }, 200);
+        onCleanup(() => clearInterval(tick));
+        pub({ fase: "turno", eq: i, quien: quien === "en pantalla" ? "" : quien });
+      }
+      function juzgar(ok) {
+        if (est !== "turno") return; clearInterval(tick);
+        const i = turno; const pts = ok ? (bonus ? PTS_P.bienB : PTS_P.bien) : (bonus ? PTS_P.malB : PTS_P.mal);
+        const antes = marc[i]; marc[i] += pts;
+        const chip = mEl.querySelector(`[data-eq="${i}"]`); contar(chip.querySelector(".pts"), antes, marc[i]); chip.classList.remove("sube", "baja"); void chip.offsetWidth; chip.classList.add(ok ? "sube" : "baja");
+        flotar(chip, (pts > 0 ? "+" : "") + pts, ok ? "#2E9E5B" : "#C2413A");
+        if (q.t) registrar(q.t, ok);
+        if (ok) { AUD.ok(); return revelar(i, pts); }
+        AUD.mal(); fallaron.add(i);
+        const quedan = eqs.filter(x => !fallaron.has(x));
+        if (!quedan.length) return revelar(null, pts, i);
+        est = "rebote";
+        aviso.replaceChildren(el("div", "verdict bad", el("span", "ico", "✗"), `${nom(i)}: incorrecta (${pts}). ¿Rebote para ${quedan.map(nom).join(", ")}?`));
+        ctrl.replaceChildren(el("button", { class: "btn oro grande", type: "button", onclick: abrir }, "🔁 Rebote: abrir pulsadores (espacio)"),
+          el("button", { class: "btn linea", type: "button", onclick: () => revelar(null, pts, i) }, "Mostrar respuesta y seguir"));
+        pub({ fase: "resultado", ok: false, eq: i, pts, rebote: true });
+      }
+      function revelar(ganador, pts, fallo) {
+        est = "fin"; clearInterval(tick); parar(); if (teclas) { document.removeEventListener("keydown", teclas); teclas = null; }
+        opts.querySelectorAll(".opt").forEach((b, j) => { if (j === correcta) b.classList.add("ok"); });
+        ojo.remove(); zonaBot.replaceChildren();
+        aviso.replaceChildren(ganador != null ? el("div", "verdict ok", el("span", "ico", "✓"), `¡${nom(ganador)} acertó! +${pts}`)
+          : el("div", "verdict", el("span", "ico", "💡"), "Respuesta: " + opciones[correcta].t));
+        const ultima = !extra && k + 1 >= N;
+        const sigue = () => {
+          if (extra || ultima) { // ¿terminó la partida?
+            const orden = eqs.slice().sort((a, b) => marc[b] - marc[a]);
+            if (desempate && marc[orden[0]] === marc[orden[1]]) { extra++; return pregunta(); }
+            return fin(marc);
+          }
+          k++; pregunta();
+        };
+        ctrl.replaceChildren(el("button", { class: "btn oro grande", type: "button", onclick: sigue }, ultima || extra ? "Ver resultado →" : "Siguiente pregunta → (N)"));
+        card.insertBefore(bloqueCita(q), ctrl);
+        pub({ fase: "respuesta", ok: ganador != null, eq: ganador ?? fallo ?? null, pts: pts ?? 0, respuesta: opciones[correcta].t });
+        teclas = e => { if (e.key === "n" || e.key === "N") { document.removeEventListener("keydown", teclas); teclas = null; sigue(); } };
+        document.addEventListener("keydown", teclas);
+      }
+      function teclado() {
+        if (teclas) document.removeEventListener("keydown", teclas);
+        teclas = e => {
+          if (e.target.closest && e.target.closest("input,textarea,select")) return;
+          if (e.key === " " && (est === "leer" || est === "rebote")) { e.preventDefault(); abrir(); }
+          else if (/^[1-8]$/.test(e.key) && est === "abierto") { const i = eqs[Number(e.key) - 1]; if (i != null) gana(i, "en pantalla"); }
+          else if ((e.key === "c" || e.key === "C") && est === "turno") juzgar(true);
+          else if ((e.key === "x" || e.key === "X") && est === "turno") juzgar(false);
+        };
+        document.addEventListener("keydown", teclas);
+      }
+    }
+  }
+  function finPartida(marc) {
+    const orden = ids.slice().sort((a, b) => marc[b] - marc[a]).map(i => ({ n: nom(i), pts: marc[i], i }));
+    publicar({ fase: "fin", marcador: marc, ganador: orden[0].i, empate: orden[1] && orden[1].pts === orden[0].pts });
+    card.replaceChildren(el("h2", null, "¡Resultado final!"), el("p", "muted", "🔴 Botón rojo"), podio(orden), el("h3", null, "Posiciones"), carrera(orden),
+      el("div", "row", el("button", { class: "btn oro", onclick: () => { card.classList.remove("proyector", "pulsador-host"); pulsador(card); } }, "Jugar otra vez"), el("a", { class: "btn linea", href: "#juegos" }, "Otros juegos")));
+    confeti(160); AUD.fanfarria();
+  }
+
+  // ── Torneo: llaves de eliminación directa
+  function torneo() {
+    let size = 2; while (size < ids.length) size *= 2;
+    const S = [...shuffle(ids), ...Array(size - ids.length).fill(null)];
+    const rondas = [Array.from({ length: size / 2 }, (_, j) => ({ a: S[j], b: S[size - 1 - j], g: null }))];
+    for (let n = size / 4; n >= 1; n /= 2) rondas.push(Array.from({ length: n }, () => ({ a: undefined, b: undefined, g: null })));
+    const propagar = () => rondas.forEach((r, ri) => r.forEach((m, j) => {
+      if (m.g == null && ri === 0 && (m.a == null) !== (m.b == null)) m.g = m.a ?? m.b; // pase directo
+      if (m.g != null && rondas[ri + 1]) rondas[ri + 1][j >> 1][j % 2 ? "b" : "a"] = m.g;
+    }));
+    propagar();
+    const compacta = () => rondas.map((r, ri) => ({ t: nombreRonda(ri, rondas.length), m: r.map(m => [m.a ?? null, m.b ?? null, m.g ?? null, m.pa ?? null, m.pb ?? null]) }));
+    paso();
+    function paso() {
+      let ri = -1, m = null;
+      for (let r = 0; r < rondas.length && !m; r++) { const x = rondas[r].find(x => x.g == null && x.a != null && x.b != null); if (x) { m = x; ri = r; } }
+      if (!m) return campeon();
+      publicar({ fase: "llave", llave: compacta(), siguiente: [m.a, m.b], ronda: nombreRonda(ri, rondas.length) });
+      card.replaceChildren(el("p", "eyebrow", "Torneo · " + nombreRonda(ri, rondas.length)), el("h2", null, "Llaves del torneo"), llave(rondas, m),
+        el("div", "versus", el("span", { class: "vs-eq", style: `--c:${EQ_COL[m.a]}` }, nom(m.a)), el("b", null, "VS"), el("span", { class: "vs-eq", style: `--c:${EQ_COL[m.b]}` }, nom(m.b))),
+        el("p", "muted", `${cfg.nT} preguntas. Si hay empate, preguntas de desempate hasta que uno gane.`),
+        el("div", "row", el("button", { class: "btn oro grande", type: "button", onclick: () => partida({ ids: [m.a, m.b], N: cfg.nT, nBonus: Math.min(cfg.bonus, cfg.nT), titulo: nombreRonda(ri, rondas.length), desempate: true,
+          fin: marc => { m.pa = marc[m.a]; m.pb = marc[m.b]; m.g = marc[m.a] > marc[m.b] ? m.a : m.b; propagar(); resultadoDuelo(m, ri); } }) }, "🔴 ¡A jugar!"), botonSonido()));
+      AUD.musica(); onCleanup(() => AUD.parar());
+    }
+    function resultadoDuelo(m, ri) {
+      AUD.fanfarria(); confeti(80);
+      publicar({ fase: "llave", llave: compacta(), gano: m.g, ronda: nombreRonda(ri, rondas.length) });
+      card.replaceChildren(el("p", "eyebrow", "Torneo · " + nombreRonda(ri, rondas.length)), el("h2", null, `¡${nom(m.g)} avanza!`),
+        el("p", "medal", `${nom(m.a)} ${m.pa} · ${m.pb} ${nom(m.b)}`), llave(rondas, m, true),
+        el("div", "row", el("button", { class: "btn oro grande", type: "button", onclick: paso }, "Siguiente enfrentamiento →")));
+    }
+    function campeon() {
+      const g = rondas[rondas.length - 1][0].g;
+      publicar({ fase: "fin", llave: compacta(), ganador: g, torneo: true });
+      card.replaceChildren(el("div", { class: "campeon", style: `--c:${EQ_COL[g]}` }, el("span", "copa", "🏆"), el("p", "eyebrow", "Campeón del torneo"), el("h2", null, nom(g))),
+        llave(rondas, null, true),
+        el("div", "row", el("button", { class: "btn oro", onclick: () => { card.classList.remove("proyector", "pulsador-host"); pulsador(card); } }, "Nuevo torneo"), el("a", { class: "btn linea", href: "#juegos" }, "Otros juegos")));
+      confeti(220); AUD.fanfarria();
+    }
+  }
+  function llave(rondas, actual, anim) {
+    const fila = (t, m, p, r) => el("div", { class: "llave-eq" + (m.g != null && t != null && t === m.g ? " gana" : m.g != null && t != null ? " pierde" : ""), style: t != null ? `--c:${EQ_COL[t]}` : "" },
+      el("span", "punto"), el("span", "n", t != null ? nom(t) : r === 0 ? "pase directo" : "—"), p != null ? el("b", null, String(p)) : "");
+    const total = rondas.length;
+    return el("div", { class: "llave" + (anim ? " anim" : ""), style: `grid-template-columns:repeat(${total + 1},minmax(120px,1fr))` },
+      rondas.map((r, ri) => el("div", "llave-col", el("b", "llave-tit", nombreRonda(ri, total)),
+        el("div", "llave-ms", r.map(m => el("div", "llave-m" + (m === actual ? " actual" : ""), fila(m.a, m, m.pa, ri), fila(m.b, m, m.pb, ri)))))),
+      el("div", "llave-col", el("b", "llave-tit", "Campeón"), el("div", "llave-ms", el("div", "llave-m campeon-m", (() => { const g = rondas[total - 1][0].g;
+        return el("div", { class: "llave-eq" + (g != null ? " gana" : ""), style: g != null ? `--c:${EQ_COL[g]}` : "" }, el("span", null, "🏆"), el("span", "n", g != null ? nom(g) : "?")); })()))));
+  }
+}
+
 // ── Concurso en vivo (pantalla compartida para la reunión)
 // Inspirado en las mecánicas de los concursos en vivo: cuenta regresiva, puntos por rapidez,
 // rachas, distribución de respuestas, tabla de posiciones y podio final. Identidad propia.
@@ -1401,7 +1674,7 @@ function unirse(sub) {
   }
 
   function jugarSala(s) {
-    let vista = "", desfase = 0, respondida = -1, eleg = null, timer = null, vivo = true, fallos = 0, misVidas = 3, modo = "normal", juego = "";
+    let vista = "", desfase = 0, respondida = -1, eleg = null, timer = null, vivo = true, fallos = 0, misVidas = 3, modo = "normal", juego = "", tipoP = null;
     onCleanup(() => { vivo = false; clearTimeout(timer); });
     const salir = () => { ls.set("sala_jug", null); guardado = null; vivo = false; clearTimeout(timer); formulario(); };
     const cab = () => el("div", "sala-cab", el("span", null, "👤 ", el("b", null, s.n)),
@@ -1413,10 +1686,11 @@ function unirse(sub) {
         const r = await fetch("api/sala?pin=" + s.pin, { cache: "no-store" }); const d = await r.json();
         fallos = 0; desfase = d.ahora - Date.now(); pintar(d.e);
       } catch { if (++fallos === 3) toast("Reconectando…"); }
-      if (vivo) timer = setTimeout(ciclo, vista.startsWith("pregunta") ? 900 : 1500);
+      if (vivo) timer = setTimeout(ciclo, tipoP ? (tipoP === "pregunta" || tipoP === "pulsador" ? 350 : 800) : vista.startsWith("pregunta") ? 900 : 1500);
     }
     function pintar(e) {
       if (!e) { vivo = false; ls.set("sala_jug", null); guardado = null; sub = ""; formulario("Esa sala ya terminó. Escribe el PIN nuevo que aparece en la pantalla."); return; }
+      if (e.tipo === "pulsador") { tipoP = e.fase; return pintarP(e); }
       modo = e.modo || "normal"; juego = e.juego || "";
       const clave = e.fase + ":" + (e.k ?? "");
       if (e.fase === "pregunta" && respondida === e.k) { if (vista !== clave + ":env") { vista = clave + ":env"; enviada(e); } return; }
@@ -1427,6 +1701,72 @@ function unirse(sub) {
       else if (e.fase === "pregunta") pregunta(e);
       else if (e.fase === "resultado") resultado(e);
       else if (e.fase === "fin") final(e);
+    }
+    // ── Botón rojo (juego por equipos): el celular elige equipo y tiene el pulsador.
+    function pintarP(e) {
+      const clave = "p:" + e.v + ":" + (s.eq ?? "x") + ":" + e.fase;
+      if (clave === vista) return; vista = clave;
+      if (s.eq == null || s.eq >= (e.equipos || []).length || !e.equipos[s.eq]) return elegirEquipo(e);
+      const col = EQ_COL[s.eq], miNom = e.equipos[s.eq];
+      const cabP = el("div", "sala-cab", el("span", null, "👤 ", el("b", null, s.n)), el("span", { class: "eq-chip", style: `--c:${col}` }, miNom), el("span", "muted", "PIN " + s.pin));
+      const juega = (e.activos || []).includes(s.eq) || (e.marcador && e.marcador[s.eq] != null);
+      const misPts = e.marcador && e.marcador[s.eq] != null ? el("p", "sala-puesto", el("span", null, `Tu equipo lleva ${e.marcador[s.eq]} pts`)) : "";
+      const nomEq = i => e.equipos[i] || "";
+      if (e.fase === "lobby") return card.replaceChildren(cabP, el("div", { class: "eq-grande", style: `--c:${col}` }, miNom), el("h2", null, "¡Estás en tu equipo!"),
+        el("p", null, "Mira la pantalla. Cuando el moderador abra los pulsadores, ¡pulsa el botón rojo lo más rápido que puedas!"),
+        el("button", { class: "btn linea sm", type: "button", onclick: () => { s.eq = null; vista = ""; elegirEquipo(e); } }, "Cambiar de equipo"));
+      if (e.fase === "llave") {
+        const vs = e.siguiente; const mio = vs && vs.includes(s.eq);
+        return card.replaceChildren(cabP, el("p", "eyebrow", "Torneo · " + (e.ronda || "")),
+          e.gano != null ? el("h2", null, e.gano === s.eq ? "¡Tu equipo avanza! 🎉" : `¡${nomEq(e.gano)} avanza!`) : "",
+          vs ? el("div", "versus chico", el("span", { class: "vs-eq", style: `--c:${EQ_COL[vs[0]]}` }, nomEq(vs[0])), el("b", null, "VS"), el("span", { class: "vs-eq", style: `--c:${EQ_COL[vs[1]]}` }, nomEq(vs[1]))) : "",
+          vs ? el("p", null, mio ? "¡Tu equipo juega este enfrentamiento! Prepárate." : "Tu equipo no juega este enfrentamiento: anima desde tu asiento.") : el("p", "muted", "Mira las llaves en la pantalla."));
+      }
+      if (e.fase === "fin") {
+        vivo = false; ls.set("sala_jug", null);
+        const gane = e.ganador === s.eq && !e.empate; if (gane) { confeti(140); AUD.fanfarria(); }
+        return card.replaceChildren(cabP, el("div", "sala-sim", gane ? "🏆" : "🪷"), el("h2", null, gane ? (e.torneo ? "¡Tu equipo es el campeón!" : "¡Tu equipo ganó!") : `Ganó ${nomEq(e.ganador)}`), misPts,
+          el("p", "muted", "Gracias por participar. Repasen juntos las respuestas en el folleto."),
+          el("div", "row", el("a", { class: "btn oro", href: "#juegos" }, "Ver los juegos"), el("button", { class: "btn linea", onclick: salir }, "Otra sala")));
+      }
+      const bonus = e.bonus ? el("div", "bonus-banner chico", "⭐ PREGUNTA BONUS ⭐") : "";
+      const qTxt = el("p", "qtext sala-q", e.q || "");
+      if (!juega) return card.replaceChildren(cabP, bonus, qTxt, el("p", "muted", "Tu equipo no juega este enfrentamiento. ¡Mira la pantalla y piensa la respuesta!"));
+      if (e.fase === "pregunta") return card.replaceChildren(cabP, el("p", "eyebrow", e.titulo || ""), bonus, qTxt,
+        el("button", { class: "boton-rojo espera", type: "button", disabled: true }, el("span", "cara"), el("b", null, "Espera…")), el("p", "muted", "El moderador está leyendo la pregunta."), misPts);
+      if (e.fase === "pulsador") {
+        if (!(e.activos || []).includes(s.eq)) return card.replaceChildren(cabP, bonus, qTxt, el("p", "muted", "Tu equipo ya respondió esta pregunta. Los demás pueden rebotar."), misPts);
+        const bot = el("button", { class: "boton-rojo listo", type: "button", style: `--c:#D42A2A` }, el("span", "cara"), el("b", null, "¡PULSA!"));
+        const msg = el("p", "muted", "El primero que pulse responde por su equipo.");
+        bot.addEventListener("pointerdown", async ev => {
+          ev.preventDefault(); if (bot.disabled) return; bot.disabled = true; bot.classList.remove("listo"); bot.classList.add("pulsado"); AUD.timbre(); if (navigator.vibrate) navigator.vibrate(90);
+          try { const r = await apiSala({ accion: "pulsar", pin: s.pin, id: s.id, v: e.v }); msg.textContent = r.primero ? "¡Llegaste primero! ⚡" : "Alguien llegó antes…"; if (r.primero) msg.className = "combo pop"; }
+          catch (err) { msg.textContent = err.codigo === "tarde" ? "Llegaste tarde" : "No se pudo enviar"; }
+        });
+        return card.replaceChildren(cabP, bonus, qTxt, bot, msg);
+      }
+      if (e.fase === "turno") {
+        const mio = e.eq === s.eq; if (mio) { AUD.ok(); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); }
+        return card.replaceChildren(cabP, bonus, qTxt, el("div", { class: "eq-grande turno", style: `--c:${EQ_COL[e.eq]}` }, mio ? "¡Responde tu equipo!" : "Responde " + nomEq(e.eq)),
+          e.quien ? el("p", "muted", `${e.quien} pulsó primero`) : "", misPts);
+      }
+      if (e.fase === "resultado" || e.fase === "respuesta") {
+        const mio = e.eq === s.eq;
+        const t = e.fase === "resultado" ? (mio ? `Incorrecta: ${e.pts} pts. Los otros equipos pueden rebotar.` : `${nomEq(e.eq)} falló. ¡Prepárate para rebotar!`)
+          : e.ok ? (mio ? `¡Correcta! +${e.pts}` : `${nomEq(e.eq)} acertó (+${e.pts})`) : (mio && e.pts ? `Incorrecta: ${e.pts} pts` : "Nadie acertó esta vez");
+        if (mio) (e.ok ? AUD.ok : AUD.mal)();
+        return card.replaceChildren(cabP, bonus, el("div", "sala-res " + (mio && e.ok ? "bien" : mio ? "mal" : ""), el("h2", null, t),
+          e.respuesta ? el("p", null, "Respuesta: ", el("b", null, e.respuesta)) : ""), misPts);
+      }
+    }
+    function elegirEquipo(e) {
+      vista = "elegir";
+      card.replaceChildren(el("div", "sala-cab", el("span", null, "👤 ", el("b", null, s.n)), el("span", "muted", "PIN " + s.pin)), el("h2", null, "Elige tu equipo"),
+        el("div", "elegir-eq", (e.equipos || []).map((n, i) => n ? el("button", { class: "sala-btn", type: "button", style: `--c:${EQ_COL[i]}`, onclick: async ev => {
+          ev.currentTarget.disabled = true;
+          try { await apiSala({ accion: "equipo", pin: s.pin, id: s.id, eq: i }); s.eq = i; ls.set("sala_jug", s); vista = ""; AUD.ok(); }
+          catch { toast("No se pudo elegir; inténtalo otra vez"); ev.currentTarget.disabled = false; }
+        } }, el("span", "sim", "🔴"), el("span", null, n)) : "")));
     }
     const colorOp = (e, j) => e.q.opciones.length === 2 ? (j ? "#C2413A" : "#2E9E5B") : SIMB[j].c;
     const simOp = (e, j) => e.q.opciones.length === 2 ? (j ? "✗" : "✓") : SIMB[j].s;
