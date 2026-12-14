@@ -194,6 +194,13 @@ def main():
         marcar(q, "capciosa", q["ref"])
         capc.append(q)
 
+    nums = []
+    for i, q in enumerate(getattr(banco, "NUMEROS", []), 1):
+        q = dict(q, ref=f"PF-N{i:02d}")
+        if q["c"]:
+            marcar(q, "número", q["ref"])
+        nums.append(q)
+
     send = []
     ruta_txt = os.path.join(RAIZ, "herramientas", "senderos_texto.json")
     textos = json.load(open(ruta_txt, encoding="utf-8")) if os.path.exists(ruta_txt) else {}
@@ -215,7 +222,7 @@ def main():
 
     datos = dict(
         temas={k: dict(nombre=v[0], desc=v[1]) for k, v in banco.TEMAS.items()},
-        sel=sel, dev=dev, vf=vf, citas=citas, capciosas=capc, senderos=send, parejas=banco.PAREJAS, crono=banco.CRONO,
+        sel=sel, dev=dev, vf=vf, citas=citas, capciosas=capc, numeros=nums, senderos=send, parejas=banco.PAREJAS, crono=banco.CRONO,
         din=din, rompehielos=banco.ROMPEHIELOS, actividades=banco.ACTIVIDADES, cierres=banco.CIERRES,
         desfase=DESFASE, total_paginas=len(paginas),
     )

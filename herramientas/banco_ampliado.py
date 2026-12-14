@@ -1479,3 +1479,29 @@ C(5, "35", "Debe ser como el agua que fluye con perseverancia serena y [[silenci
 C(6, "41", "Un buda jamás es derrotado por el [[infortunio]].", ["cansancio", "miedo", "tiempo"], "Shin'ichi Yamamoto"),
 C(7, "58", "Justamente porque piensa en el discípulo, un mentor budista es [[severo]].", ["distante", "amable", "callado"], "Shin'ichi Yamamoto"),
 ]
+
+
+# ─────────────────────────────────────────────────────────────── DIANA DE NÚMEROS (respuesta numérica)
+# valor exacto, rango del deslizador (min, max), tolerancia para contar como acierto y unidad.
+def N(t, p, q, valor, mn, mx, tol, unidad, c, paso=1):
+    return dict(t=t, p=p, q=q, valor=valor, min=mn, max=mx, tol=tol, unidad=unidad, c=c, paso=paso)
+
+NUMEROS = [
+N(6, "38", "¿En qué año nació Nichiren Daishonin?", 1222, 1100, 1400, 5, "", "Fue en ese contexto en que vivió Nichiren (1222-1282)"),
+N(6, "38", "¿En qué año murió Nichiren Daishonin?", 1282, 1150, 1450, 5, "", "Fue en ese contexto en que vivió Nichiren (1222-1282)"),
+N(2, "5", "¿En qué año fue el intento de ejecución en Tatsunokuchi?", 1271, 1150, 1400, 3, "", "Después del fallido intento de ejecución en Tatsunokuchi en 1271"),
+N(2, "9", "¿Cuántos estados de existencia representan las inscripciones del Gohonzon?", 10, 1, 20, 0, "estados", "Representan los diez estados de existencia (es decir, los Diez mundos)"),
+N(2, "8", "¿En qué siglo tomó forma el budismo Mahayana en la India?", 1, 1, 10, 0, "siglo", "budismo Mahayana, que tomo forma alrededor del siglo I en la India."),
+N(3, "15", "¿En qué siglo vivió Kumarajiva, el traductor del título del Sutra del loto?", 4, 1, 15, 0, "siglo", "El renombrado erudito y traductor budista del Siglo IV, Kumarajiva"),
+N(2, "6", "¿Qué número de capítulo del Sutra del loto es «El surgimiento de la Torre de los Tesoros»?", 11, 1, 28, 0, "º", "El surgimiento de la Torre de los Tesoros», capítulo 11º del Sutra del loto"),
+N(4, "26", "¿Cuántas veces repetimos durante el gongyo la parte de los «diez factores de la vida»?", 3, 1, 10, 0, "veces", "la que repetimos tres veces durante el Gongyo"),
+N(5, "33", "¿Cuántos miembros esperaban a Shin'ichi en el centro comunitario de Matsusaka?", 400, 0, 2000, 50, "miembros", "Lo esperaban unos 400 miembros."),
+N(5, "33", "¿En qué año, en diciembre, Sensei contrajo neumonía durante su gira a Kansai?", 1969, 1945, 2000, 2, "", "En diciembre de 1969, durante una gira de Orientación a Kansai"),
+N(7, "47", "¿Qué edad tenía el señor Toda cuando se levantó para llevar a cabo el kosen-rufu?", 45, 20, 80, 2, "años", "Mañana cumpliré cuarenta y cinco años, la edad que tenía el señor Toda"),
+N(7, "51", "¿Cuántos yenes ofreció Toda para publicar la teoría educativa de Makiguchi?", 19000, 0, 50000, 2000, "yenes", "No soy rico, pero tengo diecinueve mil yenes."),
+N(7, "51", "¿Cuántos yenes era el salario mensual inicial de un maestro de primaria en esa época?", 50, 0, 500, 10, "yenes", "el salario mensual inicial de un maestro de escuela primaria era de cincuenta yenes."),
+N(7, "52", "¿En qué año salió Josei Toda de prisión?", 1945, 1930, 1960, 1, "", "el 3 de julio de 1945 -sólo algunas semanas antes de finalizar la Segunda Guerra Mundial-"),
+N(7, "52", "¿Cuántos años estuvo encarcelado Toda por orden del gobierno militar?", 2, 0, 10, 0, "años", "Dos años de encarcelamiento por orden del gobierno militar habían dañado su salud."),
+N(7, "53", "¿En qué año renunció Toda como director general de la Soka Gakkai?", 1950, 1940, 1965, 1, "", "Fue el 24 de agosto de 1950"),
+N(7, "58", "¿Cuántos años después de Tatsunokuchi escribió el Daishonin la carta a Shijo Kingo que recuerda esa noche?", 6, 0, 20, 0, "años", "Al recordar lo ocurrido seis años antes, el 12 de septiembre de 1271 por la noche"),
+]
