@@ -23,6 +23,7 @@ const K = {
   correcta: (pin) => `pf:c:${pin}`,
   jugadores: (pin) => `pf:j:${pin}`,
   respuestas: (pin, k) => `pf:r:${pin}:${k}`,
+  pulsador: (pin) => `pf:p:${pin}`,
 };
 
 // Varios comandos de Redis en una sola llamada (API REST de Upstash).
@@ -91,7 +92,9 @@ export default async function handler(req, res) {
           const [ok] = await db(['SET', K.host(nuevo), token, 'NX', 'EX', TTL]);
           if (ok === 'OK') {
             const modo = MODOS.includes(b.modo) ? b.modo : 'normal';
-            const estado = { fase: 'lobby', k: -1, total: Math.min(40, Math.max(1, Number(b.total) || 10)), seg: Math.min(60, Math.max(5, Number(b.seg) || 20)),
+            const estado = b.tipo === 'pulsador'
+              ? { fase: 'lobby', tipo: 'pulsador', v: 0, juego: texto(b.juego, 40) || 'Botón rojo', equipos: (b.equipos || []).slice(0, 8).map((x) => texto(x, 24)) }
+              : { fase: 'lobby', k: -1, total: Math.min(40, Math.max(1, Number(b.total) || 10)), seg: Math.min(60, Math.max(5, Number(b.seg) || 20)),
               modo, juego: texto(b.juego, 40) || 'Concurso en vivo' };
             await db(['SET', K.estado(nuevo), JSON.stringify(estado), 'EX', TTL]);
             return res.status(200).json({ pin: nuevo, token });
@@ -108,7 +111,8 @@ export default async function handler(req, res) {
         if (JSON.parse(e).fase === 'fin') return res.status(410).json({ error: 'terminada' });
         if (n >= MAX_JUGADORES) return res.status(409).json({ error: 'llena' });
         const id = azar(10);
-        await db(['HSET', K.jugadores(pin), id, JSON.stringify({ n: nombre, pts: 0, racha: 0, vidas: VIDAS })], ['EXPIRE', K.jugadores(pin), TTL]);
+        const eq = Number.isInteger(b.equipo) && b.equipo >= 0 && b.equipo < 8 ? b.equipo : null;
+        await db(['HSET', K.jugadores(pin), id, JSON.stringify({ n: nombre, pts: 0, racha: 0, vidas: VIDAS, eq })], ['EXPIRE', K.jugadores(pin), TTL]);
         return res.status(200).json({ id, nombre });
       }
 
@@ -130,14 +134,51 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, repetida: nuevo === 0 });
       }
 
+      // ── Botón rojo (juego por equipos): cada participante elige su equipo y pulsa; gana el primero en llegar.
+      case 'equipo': {
+        const id = texto(b.id, 12), eq = Number(b.eq);
+        const [e, jr] = await db(['GET', K.estado(pin)], ['HGET', K.jugadores(pin), id]);
+        if (!e || !jr) return res.status(404).json({ error: 'sala' });
+        const est = JSON.parse(e);
+        if (!(Number.isInteger(eq) && eq >= 0 && eq < (est.equipos || []).length)) return res.status(400).json({ error: 'datos' });
+        await db(['HSET', K.jugadores(pin), id, JSON.stringify({ ...JSON.parse(jr), eq })]);
+        return res.status(200).json({ ok: true });
+      }
+
+      case 'pulsar': {
+        const id = texto(b.id, 12);
+        const [e, jr] = await db(['GET', K.estado(pin)], ['HGET', K.jugadores(pin), id]);
+        if (!e || !jr) return res.status(404).json({ error: 'sala' });
+        const est = JSON.parse(e), j = JSON.parse(jr);
+        if (est.fase !== 'pulsador' || est.v !== Number(b.v)) return res.status(409).json({ error: 'tarde' });
+        if (!(est.activos || []).includes(j.eq)) return res.status(409).json({ error: 'no_turno' });
+        const ms = Date.now() - (est.inicio || Date.now());
+        const [ok] = await db(['SET', K.pulsador(pin), JSON.stringify({ id, n: j.n, eq: j.eq, ms, v: est.v }), 'NX', 'EX', TTL]);
+        return res.status(200).json({ primero: ok === 'OK', ms });
+      }
+
+      case 'publicar': { // quien facilita publica el estado del botón rojo (abrir pulsadores, turno, resultado, llave, fin)
+        if (!(await esHost(pin, b.token))) return res.status(403).json({ error: 'token' });
+        const pub = b.estado || {};
+        const json = JSON.stringify(pub);
+        if (json.length > 6000) return res.status(400).json({ error: 'grande' });
+        const nuevo = { ...pub, tipo: 'pulsador', inicio: Date.now() };
+        const cmds = [['SET', K.estado(pin), JSON.stringify(nuevo), 'EX', TTL]];
+        if (pub.fase === 'pulsador') cmds.unshift(['DEL', K.pulsador(pin)]);
+        await db(...cmds);
+        return res.status(200).json({ ok: true, inicio: nuevo.inicio });
+      }
+
       // ── Acciones de quien facilita (requieren el token de la sala)
       case 'panel': {
         if (!(await esHost(pin, b.token))) return res.status(403).json({ error: 'token' });
         const [e] = await db(['GET', K.estado(pin)]);
         const est = e ? JSON.parse(e) : null;
         const [jug, resp] = await db(['HGETALL', K.jugadores(pin)], ['HLEN', K.respuestas(pin, est ? est.k : -1)]);
-        const lista = Object.entries(hashAObjeto(jug)).map(([id, j]) => ({ id, n: j.n }));
-        return res.status(200).json({ jugadores: lista, respuestas: resp || 0 });
+        const lista = Object.entries(hashAObjeto(jug)).map(([id, j]) => ({ id, n: j.n, eq: j.eq ?? null }));
+        let pulsador = null;
+        if (est && est.tipo === 'pulsador') { const [p] = await db(['GET', K.pulsador(pin)]); pulsador = p ? JSON.parse(p) : null; }
+        return res.status(200).json({ jugadores: lista, respuestas: resp || 0, pulsador });
       }
 
       case 'pregunta': {

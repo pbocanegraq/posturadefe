@@ -792,3 +792,75 @@ body.modo-sala{background:var(--bg) linear-gradient(180deg,var(--noche) 0,var(--
 .sala-texto{display:grid;gap:12px}
 .sala-res .gana.neg{color:var(--bad)}
 .combo.mal{color:var(--bad)}
+
+/* ───── Botón rojo: duelo de equipos con moderador */
+.g12{background:linear-gradient(135deg,#C2302A,#1A2050)}
+.equipos-8{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.chk{display:flex;gap:8px;align-items:center;margin:4px 0 12px;font-size:15px}
+.btn.grande{font-size:18px;padding:14px 26px}
+.btn.bien{background:var(--ok);color:#fff} .btn.mal{background:var(--bad);color:#fff}
+.marcador{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}
+.marc-eq{position:relative;flex:1;min-width:130px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;background:var(--c);color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.marc-eq .nom{font-weight:700} .marc-eq .pts{font-family:var(--f-d);font-size:28px}
+.marc-eq.sube{animation:pulso .5s var(--pop)} .marc-eq.baja{animation:temblor .45s}
+.bonus-banner{text-align:center;font-family:var(--f-d);font-size:clamp(22px,3.4vw,34px);font-weight:700;color:#7a4a00;background:linear-gradient(90deg,#F4C95D,#fff3c8,#F4C95D);background-size:200% 100%;border-radius:16px;padding:8px 14px;margin:4px 0 10px;animation:brilloBonus 1.6s linear infinite,pop .5s var(--pop)}
+.bonus-banner small{font-size:.55em;margin-left:8px}
+.bonus-banner.chico{font-size:20px}
+@keyframes brilloBonus{to{background-position:-200% 0}}
+.pulsador-q{font-size:clamp(24px,3.2vw,38px)}
+.mod-aviso{margin:12px 0}
+.abierto-txt{text-align:center;font-family:var(--f-d);font-size:34px;color:#D42A2A;font-weight:700;animation:pulsoRojo 1s infinite}
+@keyframes pulsoRojo{50%{transform:scale(1.06)}}
+.pulsadores{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin:8px 0 14px}
+.mod-ctrl{justify-content:center;margin:10px 0}
+.ojo{display:block;margin:8px auto 0;user-select:none;-webkit-user-select:none}
+.turno-flash{display:flex;flex-direction:column;align-items:center;gap:2px;padding:18px;border-radius:22px;background:var(--c);color:#fff;animation:pop .45s var(--pop);box-shadow:0 0 0 6px rgba(255,255,255,.6),0 0 40px 10px var(--c)}
+.turno-flash span{font-size:40px} .turno-flash b{font-family:var(--f-d);font-size:clamp(36px,6vw,64px);line-height:1.05} .turno-flash small{opacity:.9;font-size:16px}
+/* El botón rojo */
+.boton-rojo{--c:#D42A2A;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;cursor:pointer;padding:0;color:var(--noche);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.boton-rojo .cara{display:block;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a80 0,#ff3b30 22%,var(--c) 55%,#7a0f0b 100%);box-shadow:0 14px 0 #6b0d09,0 20px 30px rgba(0,0,0,.35),inset 0 -10px 18px rgba(0,0,0,.25);transition:transform .08s,box-shadow .08s}
+.boton-rojo b{font-family:var(--f-d);font-size:26px;margin-top:8px}
+.boton-rojo.listo .cara{animation:pulsoRojo .9s infinite}
+.boton-rojo.listo b{color:#D42A2A}
+.boton-rojo:active .cara,.boton-rojo.pulsado .cara{transform:translateY(12px);box-shadow:0 2px 0 #6b0d09,0 6px 12px rgba(0,0,0,.3),inset 0 -6px 12px rgba(0,0,0,.3)}
+.boton-rojo.espera .cara{filter:grayscale(1) brightness(.85)}
+.boton-rojo:disabled{cursor:default}
+.boton-rojo.mini .cara{width:96px;height:96px;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55) 0,var(--c) 40%,#000 140%);box-shadow:0 8px 0 rgba(0,0,0,.4),0 12px 18px rgba(0,0,0,.3)}
+.boton-rojo.mini b{font-size:18px;color:var(--c)} .boton-rojo.mini small{font-size:12px;color:var(--muted)}
+.boton-rojo.mini:active .cara{transform:translateY(7px)}
+/* Sala de espera por equipos */
+.lob-equipos{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:12px 0}
+.lob-eq{border-radius:16px;border:3px solid var(--c);padding:10px;min-height:90px}
+.lob-eq>b{display:block;color:var(--c);font-size:18px;margin-bottom:6px}
+.lob-lista{display:flex;flex-wrap:wrap;gap:6px}
+.lob-lista .burbuja{background:var(--c);color:#fff;animation:pop .4s var(--pop)}
+/* Llaves del torneo */
+.llave{display:grid;gap:14px;overflow-x:auto;padding:8px 2px 14px;margin:8px 0}
+.llave-col{display:flex;flex-direction:column;min-width:120px}
+.llave-tit{text-align:center;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px}
+.llave-ms{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:12px}
+.llave-m{position:relative;border-radius:12px;background:#fff;box-shadow:var(--sh);overflow:hidden;border:2px solid transparent}
+.llave-col:not(:last-child) .llave-m::after{content:"";position:absolute;right:-16px;top:50%;width:14px;border-top:3px solid var(--line)}
+.llave-m.actual{border-color:var(--oro);box-shadow:0 0 0 4px rgba(226,169,59,.35),var(--sh);animation:latido 1.4s infinite}
+.llave-eq{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:14.5px;border-left:6px solid var(--c,#ccc);transition:background .4s}
+.llave-eq+.llave-eq{border-top:1px solid var(--line)}
+.llave-eq .n{flex:1;font-weight:600}
+.llave-eq .punto{width:10px;height:10px;border-radius:50%;background:var(--c,#ccc)}
+.llave-eq.gana{background:color-mix(in srgb,var(--c) 18%,#fff);font-weight:800}
+.llave-eq.pierde{opacity:.45;text-decoration:line-through}
+.llave.anim .llave-eq.gana{animation:avanza .8s var(--pop) both}
+@keyframes avanza{0%{transform:translateX(-14px);opacity:0}100%{transform:none;opacity:1}}
+.campeon-m .llave-eq{font-size:17px;padding:12px}
+.versus{display:flex;align-items:center;justify-content:center;gap:18px;margin:16px 0;flex-wrap:wrap}
+.versus>b{font-family:var(--f-d);font-size:44px;color:#D42A2A;animation:pulsoRojo 1.2s infinite}
+.vs-eq{background:var(--c);color:#fff;font-family:var(--f-d);font-size:clamp(24px,4vw,40px);padding:10px 24px;border-radius:18px;animation:rise .5s var(--ease) both}
+.versus.chico>b{font-size:28px} .versus.chico .vs-eq{font-size:22px;padding:6px 14px}
+.campeon{text-align:center;padding:24px;border-radius:24px;background:radial-gradient(circle,color-mix(in srgb,var(--c) 25%,#fff),#fff 70%);margin-bottom:10px}
+.campeon .copa{font-size:96px;display:inline-block;animation:festeja 1.6s infinite}
+.campeon h2{font-size:clamp(40px,7vw,72px);color:var(--c)}
+/* Celular del botón rojo */
+.eq-chip{background:var(--c);color:#fff;padding:2px 10px;border-radius:99px;font-weight:700;font-size:13px}
+.eq-grande{margin:14px auto;padding:20px;border-radius:22px;background:var(--c);color:#fff;font-family:var(--f-d);font-size:34px;animation:pop .45s var(--pop)}
+.eq-grande.turno{font-size:28px}
+.elegir-eq{display:grid;gap:10px}
+.sala-jug .boton-rojo{margin:18px auto 8px}
