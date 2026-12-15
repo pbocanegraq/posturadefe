@@ -484,7 +484,8 @@ function juegos(sub) {
   const wrap = el("div", "wrap panel"); app.append(wrap, pie());
   if (j) { const card = el("section", "card stage");
     const fs = card.requestFullscreen ? el("button", { class: "btn linea sm", type: "button", style: "margin-bottom:10px;background:#fff", onclick: () => document.fullscreenElement ? document.exitFullscreen() : card.requestFullscreen() }, "⛶ Pantalla completa") : null;
-    wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#juegos", style: "margin-bottom:10px;background:#fff" }, "← Todos los juegos"), botonSonido(), fs,
+    wrap.append(el("div", "row no-print", el("a", { class: "btn linea sm", href: "#juegos", style: "margin-bottom:10px;background:#fff" }, "← Todos los juegos"),
+      el("button", { class: "btn sm tuto-btn", type: "button", style: "margin-bottom:10px", onclick: () => comoSeJuega(j) }, "▶ ¿Cómo se juega?"), botonSonido(), fs,
       j.id !== "concurso" && j.id !== "pulsador" ? el("button", { class: "btn oro sm", type: "button", style: "margin-bottom:10px", onclick: () => configVivo(card, j) }, "📱 Jugar con PIN (celulares)") : null), card); j.f(card); return; }
   const m = ls.get("mejores", {});
   if (!ART) wrap.append(el("a", { class: "unirse-cta", href: "#unirse" }, el("span", "ico", "📱"), el("span", null, el("b", null, "¿Te dieron un PIN?"), " Únete al juego de la reunión desde tu celular"), el("span", "flecha", "→")));
@@ -1291,6 +1292,183 @@ async function juegoPulsador(card, cfg) {
       el("div", "llave-col", el("b", "llave-tit", "Campeón"), el("div", "llave-ms", el("div", "llave-m campeon-m", (() => { const g = rondas[total - 1][0].g;
         return el("div", { class: "llave-eq" + (g != null ? " gana" : ""), style: g != null ? `--c:${EQ_COL[g]}` : "" }, el("span", null, "🏆"), el("span", "n", g != null ? nom(g) : "?")); })()))));
   }
+}
+
+// ───────────────────────────────────────── ¿CÓMO SE JUEGA? (tutoriales animados)
+// Cada juego tiene una explicación paso a paso: una pantalla en miniatura donde un dedo animado toca,
+// escribe y elige, con una frase sencilla debajo. Avanza sola; se puede pausar y moverse entre pasos.
+// Acciones: d (mover el dedo y tocar), c ([selector, clase] añade clase), x ([selector, texto]),
+// e ([selector, texto] escribir letra a letra), w (esperar ms), f ([selector, texto, color] texto flotante).
+const OPS4 = (ok = 1, txt = ["Opción A", "Opción B", "Opción C", "Opción D"]) => '<div class="tm-ops">' + txt.map((t, i) => `<span class="tm-op${i === ok ? " c" : ""}" data-i="${i}"><i>${"ABCD"[i]}</i>${t}</span>`).join("") + "</div>";
+const PIN_PASO = { t: "📱 También con celulares: toca «Jugar con PIN», proyecta la pantalla y cada participante responde desde su teléfono. Las posiciones se ven al final.",
+  h: '<div class="tm-fila"><div class="tm-tv"><b>PIN</b><span class="tm-pin">482 913</span><span class="tm-qr"></span></div><div class="tm-cel"><span class="tm-mini">PIN</span><span class="tm-in" id="tp">______</span><span class="tm-b oro" id="tb">¡Entrar!</span></div></div>',
+  a: [{ e: ["#tp", "482913"] }, { d: "#tb" }, { c: [".tm-cel", "ok"] }, { x: ["#tb", "¡Estás dentro! ✓"] }] };
+const TUTORIAL = {
+  pulsador: [
+    { t: "Escribe los nombres de los equipos (2 a 8) y elige: «Partida» (todos contra todos) o «Torneo» (llaves de eliminación). Elige también cuántas preguntas y cuántas bonus.",
+      h: '<div class="tm-cols"><span class="tm-in eq1" id="e1"></span><span class="tm-in eq2" id="e2"></span><span class="tm-in eq3" id="e3"></span></div><div class="tm-fila"><span class="tm-b" id="m1">🔴 Partida</span><span class="tm-b" id="m2">🏆 Torneo</span></div>',
+      a: [{ e: ["#e1", "Loto"] }, { e: ["#e2", "Bambú"] }, { e: ["#e3", "León"] }, { d: "#m1" }, { c: ["#m1", "sel"] }] },
+    { t: "Cada participante entra con el PIN (o el código QR) y elige su equipo en el celular.",
+      h: '<div class="tm-fila"><div class="tm-tv"><b>PIN</b><span class="tm-pin">305 771</span><span class="tm-qr"></span></div><div class="tm-cel"><span class="tm-mini">Elige tu equipo</span><span class="tm-b eq1" id="q1">Loto</span><span class="tm-b eq2" id="q2">Bambú</span><span class="tm-b eq3">León</span></div></div>',
+      a: [{ d: "#q2" }, { c: ["#q2", "sel"] }, { x: [".tm-cel .tm-mini", "¡Estás en Bambú!"] }] },
+    { t: "El moderador lee la pregunta en voz alta. Cuando termina, abre los pulsadores (botón o barra espaciadora).",
+      h: '<p class="tm-q">¿Qué significa «Myo»?</p><div class="tm-fila"><span class="tm-b oro" id="ab">🔴 Abrir pulsadores</span></div><div class="tm-cel chico"><span class="tm-rojo gris" id="rj"></span><span class="tm-mini" id="rt">Espera…</span></div>',
+      a: [{ w: 600 }, { d: "#ab" }, { c: ["#rj", "listo"] }, { x: ["#rt", "¡PULSA!"] }] },
+    { t: "¡Velocidad! El primer equipo que pulsa su botón rojo gana el turno y responde en voz alta. Sin celular, se pulsa en la pantalla o con las teclas 1 a 8.",
+      h: '<div class="tm-fila"><div class="tm-cel chico"><span class="tm-rojo listo" id="r1"></span><span class="tm-mini">Bambú</span></div><div class="tm-cel chico"><span class="tm-rojo listo" id="r2"></span><span class="tm-mini">Loto</span></div><div class="tm-tv"><span class="tm-flash" id="fl">…</span></div></div>',
+      a: [{ d: "#r1" }, { c: ["#r1", "pulsado"] }, { x: ["#fl", "¡BAMBÚ!"] }, { c: ["#fl", "on"] }, { c: ["#r2", "gris"] }] },
+    { t: "El moderador marca si es correcta (+100) o incorrecta (−50). Si falla, los otros equipos pueden rebotar.",
+      h: '<div class="tm-marc"><span class="eq1">Loto <b id="p1">0</b></span><span class="eq2">Bambú <b id="p2">0</b></span></div><div class="tm-fila"><span class="tm-b ok" id="ok">✓ Correcta</span><span class="tm-b mal">✗ Incorrecta</span></div>',
+      a: [{ d: "#ok" }, { x: ["#p2", "100"] }, { f: ["#p2", "+100", "#2E9E5B"] }] },
+    { t: "⭐ Pregunta bonus: vale +300 si se acierta y −100 si se falla. ¡Hay que estar seguros antes de pulsar!",
+      h: '<div class="tm-bonus">⭐ PREGUNTA BONUS ⭐</div><p class="tm-q">¿Cuál es la Ley mística?</p>', a: [{ c: [".tm-bonus", "on"] }, { w: 1200 }] },
+    { t: "Modo torneo: los equipos se enfrentan uno contra uno. El ganador avanza en las llaves hasta que queda un campeón 🏆.",
+      h: '<div class="tm-llave"><div><span id="l1">Loto</span><span id="l2">León</span></div><div><span id="l3">Bambú</span><span id="l4">Sol</span></div><div class="fin"><span id="lf">?</span></div></div>',
+      a: [{ c: ["#l1", "gana"] }, { c: ["#l2", "pierde"] }, { w: 500 }, { c: ["#l3", "gana"] }, { c: ["#l4", "pierde"] }, { w: 500 }, { x: ["#lf", "🏆 Bambú"] }, { c: ["#lf", "gana"] }] },
+  ],
+  concurso: [
+    { t: "Escribe los equipos, elige el tema, el número de preguntas y los segundos. Luego toca «¡Comenzar concurso!».",
+      h: '<div class="tm-cols"><span class="tm-in" id="e1"></span><span class="tm-in" id="e2"></span></div><div class="tm-fila"><span class="tm-b oro" id="go">¡Comenzar concurso!</span></div>',
+      a: [{ e: ["#e1", "Loto"] }, { e: ["#e2", "Bambú"] }, { d: "#go" }] },
+    { t: "Cuenta regresiva y pregunta. Cada equipo dice su respuesta (o levanta el símbolo) y quien facilita la marca en la fila del equipo.",
+      h: '<p class="tm-q">¿Quién inscribió el Gohonzon?</p><div class="tm-sim"><span>🪷</span><span>☾</span><span>☀</span><span>✦</span></div><div class="tm-filaeq"><b>Loto</b><span>🪷</span><span id="s2">☾</span><span>☀</span><span>✦</span></div>',
+      a: [{ d: "#s2" }, { c: ["#s2", "sel"] }] },
+    { t: "Cuanto antes se marque la respuesta correcta, más puntos. Las rachas de aciertos suman un bono 🔥.",
+      h: '<div class="tm-barras"><i style="--h:30%"></i><i class="c" style="--h:90%"></i><i style="--h:15%"></i><i style="--h:8%"></i></div><p class="tm-q" id="pt">Loto +950 🔥2</p>', a: [{ c: [".tm-barras", "on"] }, { f: ["#pt", "+950", "#2E9E5B"] }] },
+    { t: "Al final: podio y carrera de posiciones. ¡Aplausos para todos!",
+      h: '<div class="tm-podio"><span style="--h:60%">2</span><span class="c" style="--h:95%">🥇</span><span style="--h:40%">3</span></div>', a: [{ c: [".tm-podio", "on"] }, { w: 1200 }] },
+    PIN_PASO,
+  ],
+  relampago: [
+    { t: "Tienes 60 segundos. Toca «¡Empezar!».", h: '<div class="tm-fila"><span class="tm-b oro" id="go">¡Empezar!</span></div><div class="tm-reloj">⏱ 60</div>', a: [{ d: "#go" }] },
+    { t: "Lee la afirmación y toca «Verdadero» o «Falso» (o las teclas V y F). La tarjeta sale volando.",
+      h: '<div class="tm-carta" id="ct">El daimoku es la práctica principal.</div><div class="tm-fila"><span class="tm-b ok" id="v">Verdadero</span><span class="tm-b mal">Falso</span></div>',
+      a: [{ d: "#v" }, { c: ["#ct", "vuela"] }, { f: [".tm-fila", "+95", "#2E9E5B"] }] },
+    { t: "Cada acierto seguido sube tu racha 🔥 y te da más puntos. Al final repasas las que fallaste, con su página del folleto.",
+      h: '<div class="tm-racha" id="rc">🔥 Racha x1</div>', a: [{ x: ["#rc", "🔥 Racha x2"] }, { c: ["#rc", "pop"] }, { w: 500 }, { x: ["#rc", "🔥 Racha x3"] }, { c: ["#rc", "pop2"] }] },
+    PIN_PASO,
+  ],
+  torre: [
+    { t: "Elige un tema. Son doce pisos: con cada respuesta correcta, el peregrino sube un piso.",
+      h: '<div class="tm-torre"><i></i><i></i><i class="seg"></i><i></i><span class="tm-pere" id="pe">🧑</span></div><div class="tm-lado">' + OPS4(1) + '</div>',
+      a: [{ d: '.tm-op[data-i="1"]' }, { c: ['.tm-op[data-i="1"]', "ok"] }, { c: ["#pe", "p1"] }] },
+    { t: "Los pisos 4 y 8 son seguros 🛡️: si fallas, el peregrino resbala hasta el último piso seguro y ahí termina el ascenso.",
+      h: '<div class="tm-torre"><i></i><i></i><i class="seg"></i><i></i><span class="tm-pere p4" id="pe">🧑</span></div><div class="tm-lado">' + OPS4(2) + '</div>',
+      a: [{ d: '.tm-op[data-i="0"]' }, { c: ['.tm-op[data-i="0"]', "bad"] }, { c: ['.tm-op[data-i="2"]', "ok"] }, { c: ["#pe", "p3"] }] },
+    { t: "Tienes dos comodines: «½ Mitad» quita dos opciones incorrectas y «📖 Pista» te muestra la página del folleto.",
+      h: OPS4(3) + '<div class="tm-fila"><span class="tm-b" id="mi">½ Mitad</span><span class="tm-b">📖 Pista</span></div>',
+      a: [{ d: "#mi" }, { c: ['.tm-op[data-i="0"]', "fuera"] }, { c: ['.tm-op[data-i="1"]', "fuera"] }] },
+    PIN_PASO,
+  ],
+  citas: [
+    { t: "Lee la cita del Gosho o de Sensei: le falta una palabra. Toca la que crees correcta y vuela al hueco.",
+      h: '<div class="tm-cita">«Yo, Nichiren, he inscrito mi vida en tinta <span class="tm-hueco" id="hu">____</span>…»</div><div class="tm-fila"><span class="tm-b">china</span><span class="tm-b" id="w">sumi</span><span class="tm-b">roja</span></div>',
+      a: [{ d: "#w" }, { x: ["#hu", "sumi"] }, { c: ["#hu", "lleno"] }] },
+    { t: "Con cada acierto crece un nudo del bambú 🎋. Debajo aparece el pasaje del folleto con el botón para ver la página.",
+      h: '<div class="tm-bambu"><i class="v"></i><i class="v"></i><i id="n3"></i><i></i></div>', a: [{ c: ["#n3", "v"] }, { w: 900 }] },
+    PIN_PASO,
+  ],
+  parejas: [
+    { t: "Elige un juego de cartas. Voltea dos: un concepto y su significado.",
+      h: '<div class="tm-memo"><span id="c1">🪷</span><span>🪷</span><span id="c3">🪷</span><span>🪷</span></div>',
+      a: [{ d: "#c1" }, { x: ["#c1", "Myo"] }, { c: ["#c1", "up"] }, { d: "#c3" }, { x: ["#c3", "Maravilloso"] }, { c: ["#c3", "up"] }, { c: ["#c1", "ok"] }, { c: ["#c3", "ok"] }] },
+    { t: "Si coinciden, quedan descubiertas. Si no, se vuelven a tapar: ¡recuerda dónde estaban! Menos movimientos, más puntos.",
+      h: '<div class="tm-memo"><span class="up ok">Myo</span><span id="c2">🪷</span><span class="up ok">Maravilloso</span><span id="c4">🪷</span></div>',
+      a: [{ d: "#c2" }, { x: ["#c2", "Ho"] }, { c: ["#c2", "up"] }, { d: "#c4" }, { x: ["#c4", "Kyo"] }, { c: ["#c4", "up"] }, { c: ["#c2", "mal"] }, { c: ["#c4", "mal"] }, { w: 700 }, { x: ["#c2", "🪷"] }, { x: ["#c4", "🪷"] }] },
+    PIN_PASO,
+  ],
+  cronologia: [
+    { t: "Toca los sucesos en el orden en que ocurrieron, del más antiguo al más reciente. Aparece el número de cada uno.",
+      h: '<div class="tm-lista"><span id="a">Fundación de la Soka Gakkai</span><span id="b">Nacimiento de Nichiren</span><span id="c">Muerte de Shakyamuni</span></div>',
+      a: [{ d: "#c" }, { c: ["#c", "n1"] }, { d: "#b" }, { c: ["#b", "n2"] }, { d: "#a" }, { c: ["#a", "n3"] }] },
+    { t: "Toca «Comprobar orden»: en verde los que acertaste. Toca un suceso para ver la página del folleto que lo cuenta.",
+      h: '<div class="tm-lista"><span class="n1 ok">Muerte de Shakyamuni</span><span class="n2 ok">Nacimiento de Nichiren</span><span class="n3 ok">Fundación de la Soka Gakkai</span></div><div class="tm-fila"><span class="tm-b oro" id="co">Comprobar orden</span></div>',
+      a: [{ d: "#co" }, { c: [".tm-lista", "rev"] }] },
+    PIN_PASO,
+  ],
+  capciosas: [
+    { t: "Cada pregunta esconde una trampa: una opción que suena muy bien. Lee con calma y elige.",
+      h: '<p class="tm-q">¿Para qué existe el mentor?</p>' + OPS4(2, ["Para dar órdenes", "Para resolverlo todo", "Para hacer surgir tu potencial", "Para ser admirado"]),
+      a: [{ d: '.tm-op[data-i="2"]' }, { c: ['.tm-op[data-i="2"]', "sel"] }] },
+    { t: "Luego apuesta: «¡Segurísimo!» (+200 si aciertas, −100 si fallas) o «Creo que sí» (+100 / 0).",
+      h: '<div class="tm-apuesta"><b>¿Seguro?</b><span class="tm-b oro" id="s">🔒 ¡Segurísimo!</span><span class="tm-b">🤔 Creo que sí</span></div>', a: [{ d: "#s" }, { f: [".tm-apuesta", "+200 🛡️", "#2E9E5B"] }] },
+    { t: "Si caes, la trampa 🪤 se cierra y te explica por qué esa opción era engañosa.",
+      h: '<div class="tm-trampa">🪤 <b>La trampa:</b> el mentor no reemplaza al discípulo.</div>', a: [{ c: [".tm-trampa", "on"] }, { w: 1000 }] },
+    PIN_PASO,
+  ],
+  numero: [
+    { t: "La respuesta es un número: un año, una cantidad, un plazo. Desliza la flecha (o escribe el número).",
+      h: '<p class="tm-q">¿En qué año nació Nichiren?</p><div class="tm-regla"><span class="tm-flecha" id="fx">⬇</span></div><div class="tm-fila"><span class="tm-in" id="nv">1250</span></div>',
+      a: [{ c: ["#fx", "mueve"] }, { x: ["#nv", "1222"] }] },
+    { t: "Toca «Lanzar»: la flecha se clava y aparece el blanco 🎯. En el blanco, 1000 puntos; cuanto más lejos, menos.",
+      h: '<div class="tm-regla"><span class="tm-flecha a" id="fx">⬇</span><span class="tm-blanco" id="bl">🎯 1222</span></div><div class="tm-fila"><span class="tm-b oro" id="la">🎯 Lanzar</span></div>',
+      a: [{ d: "#la" }, { c: ["#fx", "cae"] }, { c: ["#bl", "on"] }, { f: ["#bl", "+1000", "#2E9E5B"] }] },
+    PIN_PASO,
+  ],
+  palabra: [
+    { t: "Escribe tú la palabra que falta en la cita. No importan las tildes ni las mayúsculas.",
+      h: '<div class="tm-cita">«No debes morir. ¡Por favor, no <span class="tm-fichas" id="fi"><i>m</i><i>u</i><i>e</i><i>r</i><i>a</i><i>s</i></span>!»</div><div class="tm-fila"><span class="tm-in" id="pw"></span><span class="tm-b oro" id="cp">Comprobar</span></div>',
+      a: [{ e: ["#pw", "mueras"] }, { d: "#cp" }, { c: ["#fi", "vista"] }] },
+    { t: "¿No te sale? Pide «💡 Una letra»: se voltea una ficha, pero restas 50 puntos. Tienes dos intentos.",
+      h: '<div class="tm-cita"><span class="tm-fichas" id="fi"><i>v</i><i>a</i><i>l</i><i>o</i><i>r</i></span></div><div class="tm-fila"><span class="tm-b" id="pi">💡 Una letra (−50)</span></div>',
+      a: [{ d: "#pi" }, { c: ["#fi", "una"] }] },
+    PIN_PASO,
+  ],
+  supervivencia: [
+    { t: "Tu loto tiene tres pétalos: son tus vidas. Tienes 15 segundos por pregunta.",
+      h: '<div class="tm-loto"><i id="p1"></i><i id="p2"></i><i id="p3"></i></div>' + OPS4(0), a: [{ d: '.tm-op[data-i="0"]' }, { c: ['.tm-op[data-i="0"]', "ok"] }, { c: [".tm-loto", "brilla"] }] },
+    { t: "Cada error, o tiempo agotado, hace caer un pétalo 🥀. Sin pétalos, termina el juego. Los pétalos que te queden al final suman puntos.",
+      h: '<div class="tm-loto"><i id="p1"></i><i id="p2"></i><i id="p3"></i></div>' + OPS4(1), a: [{ d: '.tm-op[data-i="3"]' }, { c: ['.tm-op[data-i="3"]', "bad"] }, { c: ["#p1", "cae"] }] },
+    PIN_PASO,
+  ],
+  cofres: [
+    { t: "Responde la pregunta. Cada acierto suma 100 puntos…", h: OPS4(2), a: [{ d: '.tm-op[data-i="2"]' }, { c: ['.tm-op[data-i="2"]', "ok"] }] },
+    { t: "…y te deja abrir uno de tres cofres 💎: +100, +250, +500, puntos dobles… ¡o un cofre vacío!",
+      h: '<div class="tm-cofres"><span id="k1"><em>+250</em></span><span id="k2"><em>×2</em></span><span id="k3"><em>Vacío</em></span></div>',
+      a: [{ d: "#k2" }, { c: ["#k2", "abre"] }, { w: 500 }, { c: ["#k1", "abre"] }, { c: ["#k3", "abre"] }] },
+    PIN_PASO,
+  ],
+};
+function comoSeJuega(j) {
+  const pasos = TUTORIAL[j.id]; if (!pasos) return;
+  let i = 0, jugando = true, token = 0, sig = null;
+  const pantalla = el("div", "tuto-pantalla"); const dedo = el("span", "tuto-dedo", "👆");
+  const txt = el("p", "tuto-txt"); const puntos = el("div", "tuto-puntos");
+  const bPlay = el("button", { class: "btn linea sm", type: "button", onclick: () => { jugando = !jugando; pintarPlay(); if (jugando) mostrar(i); } });
+  const pintarPlay = () => bPlay.textContent = jugando ? "⏸ Pausa" : "▶ Seguir";
+  const cerrar = () => { token++; clearTimeout(sig); fondo.remove(); document.removeEventListener("keydown", tecla); document.body.style.overflow = ""; };
+  const fondo = el("div", { class: "tuto-fondo", role: "dialog", "aria-modal": "true", "aria-label": "Cómo se juega " + j.t, onclick: e => { if (e.target === fondo) cerrar(); } },
+    el("div", "tuto-caja",
+      el("div", "tuto-cab", el("span", "ico", j.ico), el("div", null, el("p", "eyebrow", "¿Cómo se juega?"), el("h2", null, j.t)), el("button", { class: "tuto-x", type: "button", "aria-label": "Cerrar", onclick: cerrar }, "✕")),
+      el("div", "tuto-escena", pantalla, dedo), txt, puntos,
+      el("div", "row tuto-ctrl", el("button", { class: "btn linea sm", type: "button", onclick: () => mostrar(Math.max(0, i - 1)) }, "◀ Anterior"), bPlay,
+        el("button", { class: "btn oro sm", type: "button", onclick: () => i + 1 < pasos.length ? mostrar(i + 1) : cerrar() }, "Siguiente ▶"))));
+  const tecla = e => { if (e.key === "Escape") cerrar(); if (e.key === "ArrowRight") mostrar(Math.min(pasos.length - 1, i + 1)); if (e.key === "ArrowLeft") mostrar(Math.max(0, i - 1)); };
+  document.addEventListener("keydown", tecla); onCleanup(cerrar);
+  document.body.style.overflow = "hidden"; document.body.append(fondo); pintarPlay();
+  const espera = (ms, t) => new Promise(r => setTimeout(() => r(t === token), ms));
+  async function mostrar(n) {
+    const t = ++token; clearTimeout(sig); i = n; const p = pasos[i];
+    pantalla.innerHTML = p.h; txt.textContent = p.t; dedo.className = "tuto-dedo"; dedo.style.left = "88%"; dedo.style.top = "88%";
+    txt.classList.remove("entra"); void txt.offsetWidth; txt.classList.add("entra");
+    puntos.replaceChildren(...pasos.map((_, k) => el("button", { type: "button", class: k === i ? "on" : k < i ? "hecho" : "", "aria-label": "Paso " + (k + 1), onclick: () => mostrar(k) })));
+    if (!(await espera(700, t))) return;
+    for (const a of p.a || []) {
+      const q = s => pantalla.querySelector(s);
+      if (a.d) { const elx = q(a.d); if (elx) { const r1 = elx.getBoundingClientRect(), r0 = pantalla.parentNode.getBoundingClientRect();
+          dedo.classList.add("visible"); dedo.style.left = (r1.left - r0.left + r1.width / 2) + "px"; dedo.style.top = (r1.top - r0.top + r1.height / 2) + "px";
+          if (!(await espera(750, t))) return; dedo.classList.remove("toca"); void dedo.offsetWidth; dedo.classList.add("toca"); elx.classList.add("tocado");
+          if (!(await espera(350, t))) return; } }
+      if (a.c) { const elx = q(a.c[0]); if (elx) elx.classList.add(a.c[1]); if (!(await espera(450, t))) return; }
+      if (a.x) { const elx = q(a.x[0]); if (elx) elx.textContent = a.x[1]; if (!(await espera(350, t))) return; }
+      if (a.e) { const elx = q(a.e[0]); if (elx) { elx.classList.add("escribe"); elx.textContent = ""; for (const ch of a.e[1]) { elx.textContent += ch; if (!(await espera(110, t))) return; } elx.classList.remove("escribe"); } if (!(await espera(250, t))) return; }
+      if (a.f) { const elx = q(a.f[0]); if (elx) flotar(elx, a.f[1], a.f[2]); if (!(await espera(400, t))) return; }
+      if (a.w) { if (!(await espera(a.w, t))) return; }
+    }
+    dedo.classList.remove("visible");
+    if (jugando && t === token) sig = setTimeout(() => { if (t === token && jugando) i + 1 < pasos.length ? mostrar(i + 1) : (jugando = false, pintarPlay()); }, 2600 + p.t.length * 25);
+  }
+  mostrar(0);
 }
 
 // ── Concurso en vivo (pantalla compartida para la reunión)
