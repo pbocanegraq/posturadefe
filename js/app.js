@@ -465,7 +465,7 @@ function resultados(wrap, preguntas, res, cfg, segs, porTiempo) {
 // ───────────────────────────────────────── JUEGOS
 const JUEGOS = [
   { id: "concurso", ico: "🏆", cls: "g6", t: "Concurso en vivo", d: "Para la reunión: equipos, cuenta regresiva, puntos por rapidez, rachas, tabla y podio. Proyéctalo en pantalla.", f: concurso },
-  { id: "pulsador", ico: "🔴", cls: "g12", t: "Botón rojo: duelo de equipos", d: "Con moderador y en pantalla grande: el equipo que pulse primero su botón rojo responde. Suma o resta, preguntas bonus y modo torneo con llaves.", f: pulsador },
+  { id: "pulsador", ico: "🏅", cls: "g12", img: "festival-deportivo", t: "Festival deportivo del estudio budista", d: "Equipos con moderador en pantalla grande: el que pulsa primero su botón rojo responde. Preguntas bonus y modo torneo.", f: pulsador },
   { id: "relampago", ico: "⚡", cls: "g1", t: "Relámpago", d: "Verdadero o falso contra el reloj. Las rachas multiplican tus puntos.", f: relampago },
   { id: "torre", ico: "🗼", cls: "g2", t: "Ascenso a la Torre de los Tesoros", d: "Doce pisos de preguntas, pisos seguros y dos comodines.", f: torre },
   { id: "citas", ico: "📜", cls: "g3", t: "Completa la cita", d: "Elige la palabra que falta en los pasajes del Gosho y de Sensei.", f: completa },
@@ -479,7 +479,8 @@ const JUEGOS = [
 ];
 function juegos(sub) {
   const j = JUEGOS.find(x => x.id === sub);
-  app.append(banner(j ? "toda-alegria" : "toda-alegria", "Módulo II", j ? j.t : "Juegos interactivos", j ? j.d : "Aprende jugando, solo o en grupo. Cada respuesta te lleva al pasaje del folleto que la respalda."));
+  const bn = banner(j && j.img ? j.img : "toda-alegria", "Módulo II", j ? j.t : "Juegos interactivos", j ? j.d : "Aprende jugando, solo o en grupo. Cada respuesta te lleva al pasaje del folleto que la respalda.");
+  if (j && j.img) bn.classList.add("b-" + j.img); app.append(bn);
   const wrap = el("div", "wrap panel"); app.append(wrap, pie());
   if (j) { const card = el("section", "card stage");
     const fs = card.requestFullscreen ? el("button", { class: "btn linea sm", type: "button", style: "margin-bottom:10px;background:#fff", onclick: () => document.fullscreenElement ? document.exitFullscreen() : card.requestFullscreen() }, "⛶ Pantalla completa") : null;
@@ -487,7 +488,7 @@ function juegos(sub) {
       j.id !== "concurso" && j.id !== "pulsador" ? el("button", { class: "btn oro sm", type: "button", style: "margin-bottom:10px", onclick: () => configVivo(card, j) }, "📱 Jugar con PIN (celulares)") : null), card); j.f(card); return; }
   const m = ls.get("mejores", {});
   if (!ART) wrap.append(el("a", { class: "unirse-cta", href: "#unirse" }, el("span", "ico", "📱"), el("span", null, el("b", null, "¿Te dieron un PIN?"), " Únete al juego de la reunión desde tu celular"), el("span", "flecha", "→")));
-  wrap.append(el("div", "games", JUEGOS.map(x => el("a", { class: "gcard " + x.cls, href: "#juegos-" + x.id, style: "text-decoration:none" },
+  wrap.append(el("div", "games", JUEGOS.map(x => el("a", { class: "gcard " + x.cls, href: "#juegos-" + x.id, style: "text-decoration:none" + (x.img ? `;background-image:linear-gradient(180deg,rgba(26,32,80,.1) 0,rgba(26,32,80,.5) 40%,rgba(194,48,42,.93) 100%),url(img/${x.img}.webp);background-size:cover;background-position:center 18%` : "") },
     el("span", "ico", x.ico), m[x.id] != null ? el("span", "best", "Tu récord: " + m[x.id]) : null, el("h3", null, x.t), el("p", null, x.d), el("span", "pin-badge", x.id === "pulsador" ? "📱 Botón rojo en los celulares" : "📱 También con PIN")))));
 }
 function botonSonido() {
@@ -1052,7 +1053,7 @@ function pulsador(card) {
     el("b", null, `Correcta: +${PTS_P.bien}. Incorrecta: ${PTS_P.mal}`), " (y los otros equipos pueden rebotar). ",
     el("b", null, `Pregunta bonus ⭐: +${PTS_P.bienB} / ${PTS_P.malB}.`), " Los botones rojos están en los celulares de los participantes y también en esta pantalla (teclas 1 a 8).");
   AUD.musica(); onCleanup(() => AUD.parar());
-  card.replaceChildren(el("p", "eyebrow", "Juego por equipos con moderador"), el("h2", null, "🔴 Botón rojo"), modos, explica,
+  card.replaceChildren(el("p", "eyebrow", "Juego por equipos con moderador"), el("h2", null, "🏅 Festival deportivo del estudio budista"), modos, explica,
     el("div", "field", el("b", null, "Equipos (deja vacíos los que no juegan)"), el("div", "equipos equipos-8", ins)),
     el("div", "field", el("b", null, "Tema: "), temaLbl, selectorTema(t => { tema = t; temaLbl.textContent = t ? temaNombre(t) : "Todos los temas"; })),
     el("div", "row", nSel, nTSel, bSel),
@@ -1078,7 +1079,7 @@ async function juegoPulsador(card, cfg) {
   card.classList.add("proyector", "pulsador-host");
   async function publicar(estado) {
     if (!sala) return null;
-    try { return await apiSala({ accion: "publicar", pin: sala.pin, token: sala.token, estado: { ...estado, v: ++ver, juego: "Botón rojo", equipos: cfg.equipos } }); }
+    try { return await apiSala({ accion: "publicar", pin: sala.pin, token: sala.token, estado: { ...estado, v: ++ver, juego: "Festival deportivo del estudio budista", equipos: cfg.equipos } }); }
     catch { toast("Problema de conexión con los celulares"); return null; }
   }
   const panel = async () => { if (!sala) return null; try { return await apiSala({ accion: "panel", pin: sala.pin, token: sala.token }); } catch { return null; } };
@@ -1086,7 +1087,7 @@ async function juegoPulsador(card, cfg) {
   // ── Sala con PIN para los celulares
   if (cfg.cel) {
     card.replaceChildren(el("p", "muted", "Creando la sala…"));
-    try { sala = await apiSala({ accion: "crear", tipo: "pulsador", juego: "Botón rojo", equipos: cfg.equipos }); }
+    try { sala = await apiSala({ accion: "crear", tipo: "pulsador", juego: "Festival deportivo del estudio budista", equipos: cfg.equipos }); }
     catch (e) { toast(e.codigo === "sin_servicio" ? "Falta conectar la base de datos de salas: se jugará solo con los botones de la pantalla" : "No se pudo crear la sala: se jugará con los botones de la pantalla"); sala = null; }
   }
   if (sala) await lobby(); else empezar();
@@ -1097,7 +1098,7 @@ async function juegoPulsador(card, cfg) {
       const cols = new Map(ids.map(i => [i, el("div", "lob-lista")]));
       const sinEq = el("div", "lob-lista");
       const bIni = el("button", { class: "btn oro", type: "button", onclick: () => { parar(); AUD.parar(); listo(); empezar(); } }, "Empezar");
-      card.replaceChildren(el("p", "eyebrow", "Sala abierta · 🔴 Botón rojo"), el("h2", null, "Únete con tu celular y elige tu equipo"),
+      card.replaceChildren(el("p", "eyebrow", "Sala abierta · 🏅 Festival deportivo del estudio budista"), el("h2", null, "Únete con tu celular y elige tu equipo"),
         el("div", "sala-pin", el("div", null, el("span", "muted", "Entra en"), el("b", { class: "enlace" }, enlace.replace(/^https?:\/\//, "")), el("span", "muted", "y escribe el PIN:")),
           el("div", "pin-grande", sala.pin.slice(0, 3) + " " + sala.pin.slice(3)), codigoQR(enlace + "-" + sala.pin, "o escanea con la cámara")),
         el("div", "lob-equipos", ids.map(i => el("div", { class: "lob-eq", style: `--c:${EQ_COL[i]}` }, el("b", null, nom(i)), cols.get(i))),
@@ -1234,7 +1235,7 @@ async function juegoPulsador(card, cfg) {
   function finPartida(marc) {
     const orden = ids.slice().sort((a, b) => marc[b] - marc[a]).map(i => ({ n: nom(i), pts: marc[i], i }));
     publicar({ fase: "fin", marcador: marc, ganador: orden[0].i, empate: orden[1] && orden[1].pts === orden[0].pts });
-    card.replaceChildren(el("h2", null, "¡Resultado final!"), el("p", "muted", "🔴 Botón rojo"), podio(orden), el("h3", null, "Posiciones"), carrera(orden),
+    card.replaceChildren(el("h2", null, "¡Resultado final!"), el("p", "muted", "🏅 Festival deportivo del estudio budista"), podio(orden), el("h3", null, "Posiciones"), carrera(orden),
       el("div", "row", el("button", { class: "btn oro", onclick: () => { card.classList.remove("proyector", "pulsador-host"); pulsador(card); } }, "Jugar otra vez"), el("a", { class: "btn linea", href: "#juegos" }, "Otros juegos")));
     confeti(160); AUD.fanfarria();
   }

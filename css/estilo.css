@@ -864,3 +864,5 @@ body.modo-sala{background:var(--bg) linear-gradient(180deg,var(--noche) 0,var(--
 .eq-grande.turno{font-size:28px}
 .elegir-eq{display:grid;gap:10px}
 .sala-jug .boton-rojo{margin:18px auto 8px}
+/* Festival deportivo del estudio budista: foto propia en la portada y en su tarjeta */
+.banner.b-festival-deportivo img{object-position:center 18%}
