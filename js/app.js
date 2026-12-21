@@ -180,6 +180,25 @@ function router() {
   const h1 = app.querySelector("h1"); if (h1) h1.setAttribute("tabindex", "-1");
   observarReveal();
 }
+// ───────────────────────────────────────── JURAMENTO DE LUCHA (visor de la imagen)
+function verJuramento() {
+  if (document.querySelector(".jur-fondo")) return;
+  let zoom = false;
+  const img = el("img", { src: "img/juramento-de-lucha.webp", alt: "Juramento de Lucha: «Hoy, una vez más, arde mi alma de pasión, pues vive en mí el corazón de un león, dispuesto a luchar por la felicidad del pueblo, por el bien de la Ley y por mí mismo.» Daisaku Ikeda" });
+  const lienzo = el("div", "jur-lienzo", img);
+  const bZoom = el("button", { class: "jur-b", type: "button", onclick: () => alternar() }, "🔍 Ampliar");
+  const cerrar = () => { fondo.remove(); document.removeEventListener("keydown", tecla); document.body.style.overflow = ""; if (location.hash === "#juramento") history.replaceState(null, "", location.pathname + location.search); };
+  const alternar = () => { zoom = !zoom; fondo.classList.toggle("zoom", zoom); bZoom.textContent = zoom ? "↙ Ver completa" : "🔍 Ampliar"; };
+  img.addEventListener("click", alternar);
+  const fondo = el("div", { class: "jur-fondo", role: "dialog", "aria-modal": "true", "aria-label": "Juramento de Lucha" },
+    el("div", "jur-barra", el("b", null, "Juramento de Lucha"), bZoom,
+      el("button", { class: "jur-b jur-fs", type: "button", onclick: () => fondo.requestFullscreen ? (document.fullscreenElement ? document.exitFullscreen() : fondo.requestFullscreen()) : null }, "⛶ Pantalla completa"),
+      el("button", { class: "jur-b x", type: "button", "aria-label": "Cerrar", onclick: cerrar }, "✕")), lienzo);
+  const tecla = e => { if (e.key === "Escape" && !document.fullscreenElement) cerrar(); };
+  document.addEventListener("keydown", tecla); document.body.style.overflow = "hidden"; document.body.append(fondo);
+}
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("[data-juramento]"); if (a) { e.preventDefault(); verJuramento(); } });
+if (location.hash === "#juramento") setTimeout(verJuramento, 300);
 function observarReveal() {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
   app.querySelectorAll(".reveal").forEach(n => io.observe(n));
