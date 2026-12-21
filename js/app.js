@@ -185,7 +185,9 @@ function verJuramento() {
   if (document.querySelector(".jur-fondo")) return;
   let zoom = false;
   const img = el("img", { src: "img/juramento-de-lucha.webp", alt: "Juramento de Lucha: «Hoy, una vez más, arde mi alma de pasión, pues vive en mí el corazón de un león, dispuesto a luchar por la felicidad del pueblo, por el bien de la Ley y por mí mismo.» Daisaku Ikeda" });
-  const lienzo = el("div", "jur-lienzo", img);
+  const leon = el("figure", "jur-leon", el("img", { src: "img/leon.webp", alt: "León de pie sobre una roca ante un cielo en llamas" }),
+    el("figcaption", null, "«…vive en mí el corazón de un león»"));
+  const lienzo = el("div", "jur-lienzo", leon, el("div", "jur-doc", img));
   const bZoom = el("button", { class: "jur-b", type: "button", onclick: () => alternar() }, "🔍 Ampliar");
   const cerrar = () => { fondo.remove(); document.removeEventListener("keydown", tecla); document.body.style.overflow = ""; if (location.hash === "#juramento") history.replaceState(null, "", location.pathname + location.search); };
   const alternar = () => { zoom = !zoom; fondo.classList.toggle("zoom", zoom); bZoom.textContent = zoom ? "↙ Ver completa" : "🔍 Ampliar"; };
